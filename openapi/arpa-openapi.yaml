@@ -184,9 +184,37 @@ paths:
           description: Record
         '404':
           $ref: '#/components/responses/Problem'
+  /authority/evaluate/v1:
+    post:
+      operationId: evaluateReferenceAuthorityV1
+      summary: Evaluate supplied evidence using the bounded reference policy
+      description: >-
+        Reference implementation extension for profiles A and C. The body must
+        use the canonical UTF-8 safe-integer JSON subset described in the
+        reference authority HTTP documentation. A Profile C response carries
+        an unsigned, non-reusable receipt. Profile A carries no receipt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reference-authority-input.schema.json
+      responses:
+        '200':
+          description: Reference result with independently validated receipt when applicable
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/authority-evaluation-result.schema.json
+        '422':
+          $ref: '#/components/responses/Problem'
   /authority/evaluate:
     post:
       operationId: evaluateAuthority
+      description: >-
+        Candidate protocol operation. The bundled reference services retain a
+        legacy vector-shaped response on this route for existing callers.
+        Use evaluateReferenceAuthorityV1 for validated reference evidence.
       requestBody:
         required: true
         content:

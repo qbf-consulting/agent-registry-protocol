@@ -1506,6 +1506,17 @@ Every authority evaluation in accountable or higher profiles MUST produce a Deci
 - proof; and
 - reason codes.
 
+An evaluator MUST list the identifiers of authority records actually evaluated.
+For a deny or indeterminate outcome the list MUST be empty when no authority record was evaluated, including an early stop due to unavailable status.
+An affirmative outcome MUST identify at least one evaluated authority record.
+Missing evaluation instrumentation MUST NOT be represented as an empty evaluated list.
+Reason codes distinguish absence of applicable authority from an evaluation that could not reach authority resolution.
+
+A request digest binds the action request.
+Where a separate evaluation context digest is supplied, the evaluator MUST define its input scope and canonicalization, and distinguish supplied context from evidence actually evaluated.
+A bounded reference evaluation MAY emit a structurally valid, explicitly unsigned receipt for reproducibility.
+Such a receipt falls outside the accountable receipt obligation above and MUST NOT be relied on as authority or permission to execute.
+
 ## 18.7 Revocation
 
 Authority revocation MUST specify:

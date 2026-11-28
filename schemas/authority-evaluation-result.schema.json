@@ -72,6 +72,9 @@
     },
     "snapshot_id": {
       "type": "string"
+    },
+    "decision_receipt": {
+      "$ref": "https://sankarshanmukhopadhyay.github.io/agent-registry-protocol/schemas/decision-receipt.schema.json"
     }
   },
   "required": [

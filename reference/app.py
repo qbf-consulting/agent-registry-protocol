@@ -1,9 +1,10 @@
 from __future__ import annotations
 import hashlib, json, os, uuid
 from datetime import datetime, timezone
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from .storage import Store
+from .authority_contract import evaluate as evaluate_authority_contract
 from scripts.reference_evaluator import evaluate_authority
 
 app=FastAPI(title='ARPA Reference Service',version='0.9.5')
@@ -154,6 +155,13 @@ def resolve_alias(alias:str,at:str|None=Query(None)):
     ids=sorted({r['canonical_id'] for r in matches})
     if len(ids)>1: return problem(409,'ARPA-ID-CONFLICT','Alias conflict','Multiple active canonical identifiers', ['alias_conflict'])
     return {'alias':alias,'canonical_id':ids[0],'records':matches,'at':instant}
+
+@app.post('/authority/evaluate/v1')
+async def reference_authority_evaluate(request: Request):
+    try:
+        return evaluate_authority_contract(await request.body(), now())
+    except (ValueError, RecursionError):
+        return problem(422, "ARPA-SCHEMA-INVALID", "Invalid reference authority input")
 
 @app.post('/authority/evaluate')
 def authority_evaluate(payload:dict):

@@ -11,6 +11,8 @@ export interface DecisionReceipt {
   effective_from: string;
   status: string;
   request_digest: string;
+  evaluation_context_digest?: string;
+  evidence_scope?: "unsigned_reference";
   decision: AuthorityDecision;
   evaluated_authority_records: string[];
   evaluated_status_records: string[];
@@ -53,14 +55,11 @@ export function createDecisionReceipt(args: {
   const evaluationTime = args.input.request.time;
   const digest = requestDigest(args.input);
   const conditions = args.decision.outcome === "allow_with_conditions" ? ["approval_required"] : undefined;
-  const receipt: DecisionReceipt = {
+  const receipt = assembleDecisionReceipt({
     record_id: `decision:${digest.slice(7, 23)}:${Date.parse(evaluationTime)}`,
-    record_type: "decision_receipt",
     schema_version: "1.0.0",
-    issuer: args.evaluatorIdentity,
     subject: args.subject,
     issued_at: evaluationTime,
-    effective_from: evaluationTime,
     status: "active",
     request_digest: digest,
     decision: args.decision.outcome,
@@ -68,13 +67,30 @@ export function createDecisionReceipt(args: {
     evaluated_status_records: args.statusRecordIds ?? [],
     evaluation_time: evaluationTime,
     evaluator_identity: args.evaluatorIdentity,
-    reason_codes: [...args.decision.reasonCodes],
+    reason_codes: args.decision.reasonCodes,
     evidence: args.evidence ?? [],
     governance: args.governance ?? [],
-    supersedes: []
-  };
+  });
   if (args.policyVersion !== undefined) receipt.evaluated_policy_version = args.policyVersion;
   if (conditions !== undefined) receipt.conditions = conditions;
   if (args.validityDurationSeconds !== undefined) receipt.validity_duration_seconds = args.validityDurationSeconds;
   return receipt;
+}
+
+/** Shared receipt envelope assembly. The caller remains responsible for evaluation provenance. */
+export function assembleDecisionReceipt(
+  fields: Omit<DecisionReceipt, "record_type" | "issuer" | "effective_from" | "supersedes">
+): DecisionReceipt {
+  const affirmative = fields.decision === "allow" || fields.decision === "allow_with_conditions";
+  if (affirmative && fields.evaluated_authority_records.length === 0) {
+    throw new Error("Affirmative receipts require an evaluated authority record");
+  }
+  return {
+    ...fields,
+    record_type: "decision_receipt",
+    issuer: fields.evaluator_identity,
+    effective_from: fields.issued_at,
+    reason_codes: [...fields.reason_codes],
+    supersedes: [],
+  };
 }

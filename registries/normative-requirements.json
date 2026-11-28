@@ -698,6 +698,55 @@
       "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
     },
     {
+      "id": "ARPA-NORM-18-6-A0B51B0E18",
+      "section": "18.6 Decision Receipt",
+      "requirement": "An evaluator MUST list the identifiers of authority records actually evaluated.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-0C76B1F6C9",
+      "section": "18.6 Decision Receipt",
+      "requirement": "For a deny or indeterminate outcome the list MUST be empty when no authority record was evaluated, including an early stop due to unavailable status.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-38E12DAD79",
+      "section": "18.6 Decision Receipt",
+      "requirement": "An affirmative outcome MUST identify at least one evaluated authority record.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-3B993E0703",
+      "section": "18.6 Decision Receipt",
+      "requirement": "Missing evaluation instrumentation MUST NOT be represented as an empty evaluated list.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-3E81C876B8",
+      "section": "18.6 Decision Receipt",
+      "requirement": "Where a separate evaluation context digest is supplied, the evaluator MUST define its input scope and canonicalization, and distinguish supplied context from evidence actually evaluated.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-AE0A34F372",
+      "section": "18.6 Decision Receipt",
+      "requirement": "A bounded reference evaluation MAY emit a structurally valid, explicitly unsigned receipt for reproducibility.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
+      "id": "ARPA-NORM-18-6-E7777A510E",
+      "section": "18.6 Decision Receipt",
+      "requirement": "Such a receipt falls outside the accountable receipt obligation above and MUST NOT be relied on as authority or permission to execute.",
+      "verification_procedure": "scripts/validate_normative_requirements.py",
+      "expected_evidence": "artifacts/conformance/normative-requirements-validation.json"
+    },
+    {
       "id": "ARPA-NORM-18-7-75E2B7FF27",
       "section": "18.7 Revocation",
       "requirement": "Authority revocation MUST specify:",
