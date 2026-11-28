@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json, os, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from authority_http_contract_diagnostic import observe
 
 ROOT=Path(__file__).resolve().parents[1]
 ART=ROOT/'artifacts/typescript/network-interoperability-report.json'
@@ -47,6 +48,7 @@ def main():
         ts_dec=request(ts,'/authority/evaluate','POST',vector['input'])[1]
         checks.append({'name':'authority-decision-over-http','passed':py_dec['decision']==ts_dec['decision']==vector['expected_outcome'],'python':py_dec['decision'],'typescript':ts_dec['decision']})
         checks.append({'name':'decision-receipts-over-http','passed':py_dec['decision_receipt']['record_type']=='decision-receipt' and ts_dec['decision_receipt']['record_type']=='decision-receipt'})
+        contract_diagnostic=observe(request, (('python',py),('typescript',ts)), vector['input'])
         client_env=env.copy(); client_env['ARPA_PY_URL']=py; client_env['ARPA_TS_URL']=ts
         client=subprocess.run(['node','typescript/dist/src/network-client-check.js'],cwd=ROOT,env=client_env,text=True,capture_output=True,check=False)
         try: client_result=json.loads(client.stdout.strip().splitlines()[-1])
@@ -63,10 +65,12 @@ def main():
       'report_type':'arpa-typescript-network-interoperability-report',
       'arpa_baseline':'0.9.4','typescript_implementation_version':'0.3.0',
       'transport':'HTTP loopback','checks':checks,
+      'authority_http_contract_diagnostic':contract_diagnostic,
       'summary':{'total':len(checks),'passed':sum(c['passed'] for c in checks),'failed':sum(not c['passed'] for c in checks)},
       'assurance_boundary':['Both services are repository-controlled implementations.','Loopback HTTP interoperability is implementation evidence, not external certification or organisational independence.','Production persistence, key custody, cryptographic proof verification and federation remain outside this harness.']
     }
     ART.parent.mkdir(parents=True,exist_ok=True); ART.write_text(json.dumps(report,indent=2)+'\n')
     print(f"TypeScript network interoperability: {report['summary']['passed']}/{report['summary']['total']} checks passed")
+    print('Authority HTTP schema diagnostic:', json.dumps(contract_diagnostic['summary'], sort_keys=True))
     return 1 if report['summary']['failed'] else 0
 if __name__=='__main__': raise SystemExit(main())
