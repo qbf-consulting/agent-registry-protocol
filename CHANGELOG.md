@@ -8,6 +8,11 @@ nav_exclude: true
 
 ## Unreleased
 
+- Add opt-in `POST /authority/evaluate/v1` to both reference services for schema-validated, unsigned authority evaluation evidence. Keep the legacy vector endpoint and its digest subject. The proposed Candidate amendment permits empty evaluated-authority lists for non-affirmative outcomes when no record was evaluated. A nested receipt, when supplied, must now validate against its record schema.
+
+- Correct Python and TypeScript authority evaluators to enforce the existing half-open validity interval at `effective_until`. Shared conformance vectors cover the inclusive start, exclusive end, and null upper bound; no normative or wire-contract change. Tracks #122.
+- Record independent result and nested receipt schema assessments for five authority outcomes through both reference HTTP services (#124). Diagnostic invalid/absent outcomes are reported separately from existing network checks; no conformance, proof or normative change is implied.
+
 - Add an experimental, explicitly requested bitemporal authoritative-evidence cutoff profile for historical agent authority: optional schema fields, provenance and completeness semantics, independent Python/TypeScript negative evaluation vectors, and synchronized historical, TRQP and commitment guidance. Current Candidate v0.10.0 and IETF -04 remain unchanged; no TRQP v3 conformance claim. Tracks #119 and upstream TRQP #79.
 
 - Add an optional modeled operational-reliance composition evaluator, fourteen integrated scenarios and diagrams for #100. The profile does not establish permission, runtime enforcement or external interoperability.
@@ -34,6 +39,10 @@ nav_exclude: true
 - Kept infrastructure mechanisms deployment-neutral: ARPA constrains observable safety outcomes rather than mandating specific retry, cache, queue, service-mesh, or timer implementations.
 
 ## Unreleased
+
+### HTTP evidence digest correction
+
+- Preserve nested parsed JSON, recursively ordered object members, and array order in TypeScript HTTP authority-evaluation and historical selected-record SHA-256 digests. Reject non-finite numbers rather than commit them as JSON null. Previously emitted lossy digests cannot establish integrity of omitted fields: retain historical evidence as originally issued and, where the original inputs are available, re-evaluate or recompute with explicit source and implementation provenance. Digest values can change; no normative requirement or wire shape is changed by this bounded correction. Receipt/result contract reconciliation and complete proof-input conformance remain open under #124.
 
 ### Rust identifier-resolution interoperability experiment
 - Added a standard-library-only Rust implementation of the existing Profile A identifier-resolution contract.

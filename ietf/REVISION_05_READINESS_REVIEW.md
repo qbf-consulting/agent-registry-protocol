@@ -56,3 +56,16 @@ No new wire, schema, behavior, authorization, revocation, evidence-interpretatio
 ## Validation boundaries
 
 This document records repository-source examination and a GitHub commit/file comparison, **not** a fresh local execution of `make ietf-check` or `make release-check-all`, a new Author Tools review, or new independent interoperable implementation results. No draft publication is performed in this tranche. The previous published `-04` validation and digest evidence remains recorded in [`SUBMISSION_PACKAGE_04.md`](SUBMISSION_PACKAGE_04.md).
+
+### Reference HTTP contract reconciliation (ARPA #124)
+
+The proposed Candidate §18.6 amendment clarifies which authority record IDs
+a negative receipt can truthfully include. It also distinguishes the request
+digest from an optional evaluation context digest. The bounded reference
+HTTP operation and its unsigned receipt do not add an IETF wire obligation.
+Revision -04 already requires exact action binding where evidence could be
+substituted or replayed and calls for retention of enough material inputs
+to reproduce outcomes. An empty evaluated list after an early stop conveys
+which inputs were actually reached and preserves those requirements. No
+new -05 text or change to the published -04 baseline is proposed for this
+candidate. Independent proof verification and enforcement remain in #114.

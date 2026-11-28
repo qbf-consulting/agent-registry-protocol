@@ -48,7 +48,7 @@ external-interop-check:
 	python3 scripts/validate_external_interop.py --report "$(if $(REPORT),$(REPORT),conformance/external/evidence-report-template.json)"
 
 typescript-check:
-	cd typescript && (if [ -x node_modules/.bin/tsc ] || command -v tsc >/dev/null 2>&1; then npm run release-check; else npm install --ignore-scripts --no-audit --no-fund && npm run release-check; fi)
+	cd typescript && (if [ -x node_modules/.bin/tsc ] && [ -d node_modules/ajv-formats ]; then npm run release-check; else npm install --ignore-scripts --no-audit --no-fund && npm run release-check; fi)
 
 rust-check:
 	python3 scripts/run_rust_conformance.py

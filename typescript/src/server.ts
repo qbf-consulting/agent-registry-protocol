@@ -1,12 +1,29 @@
 import http from "node:http";
 import { createHash, randomUUID } from "node:crypto";
+import { evaluateAuthorityContract, InvalidAuthorityInput } from "./authority-contract.js";
 import { evaluateAuthority } from "./authority.js";
 import { createA2APublicationProjection } from "./a2a.js";
 import { MemoryStore } from "./store.js";
 import type { AuthorityEvaluationInput } from "./types.js";
 
 const now = () => new Date().toISOString();
-const digest = (value: unknown) => `sha256:${createHash("sha256").update(JSON.stringify(value, Object.keys(value as any).sort())).digest("hex")}`;
+// Serialize parsed JSON recursively. A stringify replacer array is a global
+// property allowlist, not a recursive key sort, and drops nested evidence.
+// This is not a complete RFC 8785 input validator or proof profile.
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new TypeError("Cannot digest a non-finite JSON number");
+  }
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new TypeError("Cannot digest a non-JSON value");
+  return encoded;
+}
+const digest = (value: unknown) => `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`;
 
 class InvalidJsonError extends Error {
   constructor() {
@@ -35,11 +52,15 @@ export function createArpaServer(options: ServerOptions = {}) {
       reason_codes: [],
       retryable: false
     });
-    const body = async (): Promise<Record<string, unknown>> => {
+    const rawBody = async () => {
       const chunks: any[] = [];
       for await (const chunk of req) chunks.push(chunk);
+      return Buffer.concat(chunks);
+    };
+    const body = async (): Promise<Record<string, unknown>> => {
+      const raw = await rawBody();
       try {
-        return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        return JSON.parse(raw.toString("utf8") || "{}");
       } catch {
         throw new InvalidJsonError();
       }
@@ -98,6 +119,9 @@ export function createArpaServer(options: ServerOptions = {}) {
           event_checkpoint: `event:${checkpoint}`, later_material_events: [], historical_effect: "none", retention: { evidence_available: true, status: "available", boundary: null },
           evidence: { references: [`event:${checkpoint}`], integrity_status: "verified", lineage_mechanism: "typescript-memory-event-sequence" }, warnings: [] });
       }
+      if (req.method === "POST" && url.pathname === "/authority/evaluate/v1") {
+        return send(200, evaluateAuthorityContract(await rawBody(), now()));
+      }
       if (req.method === "POST" && url.pathname === "/authority/evaluate") {
         const payload = await body(); const result = evaluateAuthority(payload as unknown as AuthorityEvaluationInput);
         const receipt = { record_id: randomUUID(), record_type: "decision-receipt", schema_version: "1.0.0", issuer: "pdp:typescript", subject: String((payload.request as any)?.agent ?? "unknown"), issued_at: now(), effective_from: now(), effective_until: null, status: "issued", request_digest: digest(payload), decision: result.outcome, reason_codes: result.reasonCodes, evaluator: "pdp:typescript", policy_version: "typescript-0.3.0" };
@@ -106,6 +130,9 @@ export function createArpaServer(options: ServerOptions = {}) {
       if (req.method === "GET" && url.pathname === "/events") return send(200, { events: store.events(undefined, Number(url.searchParams.get("after") ?? 0)), after: Number(url.searchParams.get("after") ?? 0) });
       return problem(404, "ARPA-ID-NOT-FOUND", "Endpoint not found");
     } catch (error) {
+      if (error instanceof InvalidAuthorityInput || error instanceof RangeError) {
+        return problem(422, "ARPA-SCHEMA-INVALID", "Invalid reference authority input");
+      }
       if (error instanceof InvalidJsonError) {
         return problem(400, "ARPA-INVALID-JSON", "Invalid JSON", "Request body must contain valid JSON.");
       }

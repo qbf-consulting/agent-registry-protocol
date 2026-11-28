@@ -31,8 +31,7 @@
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "minItems": 1
+          }
         },
         "evaluated_status_records": {
           "type": "array",
@@ -78,6 +77,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "evaluation_context_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "evidence_scope": {
+          "type": "string",
+          "enum": [
+            "unsigned_reference"
+          ]
         }
       },
       "required": [
@@ -105,7 +114,56 @@
         "required": [
           "conditions"
         ]
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "enum": [
+                  "allow",
+                  "allow_with_conditions"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evaluated_authority_records": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "evidence_scope"
+            ],
+            "properties": {
+              "evidence_scope": {
+                "const": "unsigned_reference"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "evaluation_context_digest",
+              "validity_duration_seconds"
+            ],
+            "properties": {
+              "validity_duration_seconds": {
+                "const": 0
+              }
+            },
+            "not": {
+              "required": [
+                "proof"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json, os, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from authority_http_contract_diagnostic import canonical_observations, observe
 
 ROOT=Path(__file__).resolve().parents[1]
 ART=ROOT/'artifacts/typescript/network-interoperability-report.json'
@@ -10,9 +11,13 @@ def port():
     s=socket.socket(); s.bind(('127.0.0.1',0)); p=s.getsockname()[1]; s.close(); return p
 
 def request(base,path,method='GET',payload=None):
-    data=None if payload is None else json.dumps(payload).encode()
+    data=payload if isinstance(payload, bytes) else (None if payload is None else json.dumps(payload).encode())
     req=urllib.request.Request(base+path,data=data,method=method,headers={'content-type':'application/json'})
-    with urllib.request.urlopen(req,timeout=5) as r: return r.status,json.load(r)
+    try:
+        with urllib.request.urlopen(req,timeout=5) as r: return r.status,json.load(r)
+    except urllib.error.HTTPError as error:
+        if not isinstance(payload, bytes): raise
+        return error.code, json.load(error)
 
 def wait(base):
     for _ in range(50):
@@ -47,6 +52,27 @@ def main():
         ts_dec=request(ts,'/authority/evaluate','POST',vector['input'])[1]
         checks.append({'name':'authority-decision-over-http','passed':py_dec['decision']==ts_dec['decision']==vector['expected_outcome'],'python':py_dec['decision'],'typescript':ts_dec['decision']})
         checks.append({'name':'decision-receipts-over-http','passed':py_dec['decision_receipt']['record_type']=='decision-receipt' and ts_dec['decision_receipt']['record_type']=='decision-receipt'})
+        # Exercise all six normative half-open interval vectors through both HTTP services.
+        for name in ('TV-C-04-allow-at-start.json', 'TV-C-05-allow-before-expiry.json', 'TV-C-06-deny-at-expiry.json', 'TV-C-07-deny-after-expiry.json', 'TV-C-08-allow-null-expiry.json', 'TV-C-09-deny-before-start.json'):
+            with (ROOT/'conformance/test-vectors'/name).open() as source:
+                boundary=json.load(source)
+            expected=boundary['expected_outcome']
+            observations={}
+            for runtime,base in (('python',py),('typescript',ts)):
+                status,response=request(base,'/authority/evaluate','POST',boundary['input'])
+                receipt=response['decision_receipt']
+                observations[runtime]={
+                    'status':status,'decision':response['decision'],
+                    'receipt_decision':receipt['decision'],
+                    'receipt_consistent':receipt['record_type']=='decision-receipt' and
+                        receipt['decision']==response['decision'] and receipt['reason_codes']==response['reason_codes']
+                }
+            checks.append({'name':'authority-interval-http-'+boundary['vector_id'],
+                'expected':expected,**observations,
+                'passed':all(o['status']==200 and o['decision']==expected and o['receipt_consistent']
+                             for o in observations.values())})
+        canonical_contract=canonical_observations(request, (('python',py),('typescript',ts)))
+        contract_diagnostic=observe(request, (('python',py),('typescript',ts)), vector['input'])
         client_env=env.copy(); client_env['ARPA_PY_URL']=py; client_env['ARPA_TS_URL']=ts
         client=subprocess.run(['node','typescript/dist/src/network-client-check.js'],cwd=ROOT,env=client_env,text=True,capture_output=True,check=False)
         try: client_result=json.loads(client.stdout.strip().splitlines()[-1])
@@ -63,10 +89,14 @@ def main():
       'report_type':'arpa-typescript-network-interoperability-report',
       'arpa_baseline':'0.9.4','typescript_implementation_version':'0.3.0',
       'transport':'HTTP loopback','checks':checks,
+      'authority_http_contract_diagnostic':contract_diagnostic,
+      'canonical_authority_http_contract':canonical_contract,
       'summary':{'total':len(checks),'passed':sum(c['passed'] for c in checks),'failed':sum(not c['passed'] for c in checks)},
       'assurance_boundary':['Both services are repository-controlled implementations.','Loopback HTTP interoperability is implementation evidence, not external certification or organisational independence.','Production persistence, key custody, cryptographic proof verification and federation remain outside this harness.']
     }
     ART.parent.mkdir(parents=True,exist_ok=True); ART.write_text(json.dumps(report,indent=2)+'\n')
     print(f"TypeScript network interoperability: {report['summary']['passed']}/{report['summary']['total']} checks passed")
+    print('Canonical authority HTTP contract:', json.dumps(canonical_contract['summary'], sort_keys=True))
+    print('Legacy authority HTTP schema diagnostic:', json.dumps(contract_diagnostic['summary'], sort_keys=True))
     return 1 if report['summary']['failed'] else 0
 if __name__=='__main__': raise SystemExit(main())

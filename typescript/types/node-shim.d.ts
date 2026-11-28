@@ -9,5 +9,5 @@ declare module "node:crypto" {
   export function createHash(algorithm: string): { update(value: string): any; digest(encoding: string): string };
   export function randomUUID(): string;
 }
-declare const Buffer: { concat(chunks: any[]): { toString(encoding: string): string } };
+declare const Buffer: { concat(chunks: any[]): Uint8Array & { toString(encoding: string): string } };
 declare const process: { version: string; exitCode?: number; argv: string[]; env: Record<string, string | undefined> };

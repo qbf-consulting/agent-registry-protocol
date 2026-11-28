@@ -26,6 +26,7 @@ test vectors assert against exactly this contract.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -66,7 +67,7 @@ def resolve_identifier(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
     return "active_record", ["identifier_known_and_active"]
 
 
-def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
+def evaluate_authority(vector_input: dict[str, Any], *, trace: dict | None = None) -> tuple[str, list[str]]:
     """Return (decision, reason_codes) for a single test-vector input.
 
     vector_input keys:
@@ -85,6 +86,14 @@ def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
     status = vector_input.get("agent_status")
     request = vector_input["request"]
     request_time = _parse_time(request["time"])
+
+    if trace is not None and status is not None:
+        if request_time < _parse_time(status["observed_at"]) or request_time < _parse_time(status["effective_at"]):
+            return "indeterminate", ["status_not_yet_observed_or_effective"]
+        if request_time >= _parse_time(status["valid_until"]):
+            return "indeterminate", ["status_stale_past_valid_until"]
+        if (request_time - _parse_time(status["observed_at"])).total_seconds() > 300:
+            return "indeterminate", ["status_older_than_policy_max_age"]
 
     # Step 3: registration status must permit the requested class of action.
     if status is None:
@@ -113,11 +122,30 @@ def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
     if envelope is None:
         return "deny", ["no_applicable_authority_envelope"]
 
+    if trace is not None:
+        trace["authority_records"].append(envelope["record_id"])
+        if request_time < _parse_time(envelope["issued_at"]):
+            return "indeterminate", ["authority_record_not_yet_issued"]
+        if envelope["status"] != "active":
+            return "deny", ["authority_record_not_active"]
+        if status["authority"] != "valid" or status.get("restrictions") or status["operation"] == "restricted" or status["registration"] == "restricted":
+            return "indeterminate", ["unsupported_status_restrictions"]
+        if (envelope.get("derives_from") or envelope["delegation_mode"] != "non_delegable"
+                or envelope.get("evidence_policy") or envelope.get("supersedes")
+                or "aggregate" in (envelope.get("limits") or {})):
+            return "indeterminate", ["unsupported_authority_constraints"]
+        if envelope.get("purpose_scope") and request["purpose"] not in envelope["purpose_scope"]:
+            return "deny", ["purpose_not_within_authority_scope"]
+        limits = envelope.get("limits") or {}
+        if limits and (request.get("amount") is None or
+                       (limits.get("currency") and request.get("currency") != limits["currency"])):
+            return "indeterminate", ["missing_amount_or_currency_mismatch"]
+
     eff_from = _parse_time(envelope["effective_from"])
     eff_until = envelope.get("effective_until")
     if request_time < eff_from:
         return "deny", ["authority_not_yet_effective"]
-    if eff_until is not None and request_time > _parse_time(eff_until):
+    if eff_until is not None and request_time >= _parse_time(eff_until):
         return "deny", ["authority_expired"]
 
     if request["action"] not in envelope.get("action_classes", []):
@@ -150,6 +178,9 @@ def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
     unmet_conditions = []
     for approval in envelope.get("required_approvals", []):
         condition = approval["condition"]
+        if trace is not None and (request.get("amount") is None or not re.fullmatch(r"amount > [0-9]+", condition)
+                                  or len(condition.split()[-1]) > 15 or not approval["approval"]):
+            return "indeterminate", ["unsupported_approval_condition"]
         # Only supports the single condition shape used by the test vectors:
         # "amount > N"
         if condition.startswith("amount >") and amount is not None:
@@ -158,6 +189,8 @@ def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
                 unmet_conditions.append(approval["approval"])
 
     if unmet_conditions:
+        if trace is not None:
+            trace["conditions"] = unmet_conditions
         reasons.append("within_scope")
         reasons.append("approval_required")
         return "allow_with_conditions", reasons

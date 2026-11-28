@@ -58,7 +58,7 @@ Choose the path that matches the decision you need to make:
 - [Integrate & Interoperate](docs/integrate.md) — A2A, TRQP and cross-runtime integration.
 - [Govern & Contribute](docs/govern.md) — change control, releases and repository governance.
 
-Use the [documentation catalogue](docs/index.md) for the complete rendered surface.
+Use the [documentation catalogue](docs/index.md) for the complete rendered surface. See [reference authority evaluation over HTTP](docs/reference-authority-http.md) for the versioned reference input and receipt contract.
 
 ## Lab orientation
 
