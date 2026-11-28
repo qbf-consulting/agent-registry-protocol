@@ -56,7 +56,14 @@ export function evaluateAuthorityContract(raw: Uint8Array, issuedAt: string) {
   } catch {
     throw new InvalidAuthorityInput("Expected UTF-8 JSON");
   }
-  if (text !== canonicalAuthorityJson(parsed) || !ajv.validate("reference-authority-input", parsed)) {
+  let canonical: string;
+  try {
+    canonical = canonicalAuthorityJson(parsed);
+  } catch (error) {
+    if (error instanceof RangeError) throw new InvalidAuthorityInput("JSON nesting exceeds the parser limit");
+    throw error;
+  }
+  if (text !== canonical || !ajv.validate("reference-authority-input", parsed)) {
     throw new InvalidAuthorityInput("Expected canonical reference authority input");
   }
   const input = parsed as CanonicalInput;

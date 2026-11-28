@@ -127,7 +127,7 @@ export function evaluateAuthority(input: AuthorityEvaluationInput, trace?: Autho
   }
 
   if (trace && envelope.required_approvals?.some(approval =>
-    request.amount == null || !/^amount > [0-9]{1,15}$/.test(approval.condition) || !approval.approval)) {
+    request.amount == null || !/^amount > [0-9]{1,15}(?![\s\S])/.test(approval.condition) || !approval.approval)) {
     return { outcome: "indeterminate", reasonCodes: ["unsupported_approval_condition"] };
   }
   const approvals = (envelope.required_approvals ?? []).filter((approval) => {

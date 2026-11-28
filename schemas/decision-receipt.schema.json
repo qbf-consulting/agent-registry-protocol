@@ -30,7 +30,8 @@
         "evaluated_authority_records": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "evaluated_status_records": {

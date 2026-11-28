@@ -130,7 +130,7 @@ export function createArpaServer(options: ServerOptions = {}) {
       if (req.method === "GET" && url.pathname === "/events") return send(200, { events: store.events(undefined, Number(url.searchParams.get("after") ?? 0)), after: Number(url.searchParams.get("after") ?? 0) });
       return problem(404, "ARPA-ID-NOT-FOUND", "Endpoint not found");
     } catch (error) {
-      if (error instanceof InvalidAuthorityInput || error instanceof RangeError) {
+      if (error instanceof InvalidAuthorityInput) {
         return problem(422, "ARPA-SCHEMA-INVALID", "Invalid reference authority input");
       }
       if (error instanceof InvalidJsonError) {

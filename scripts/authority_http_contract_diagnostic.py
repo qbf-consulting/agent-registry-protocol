@@ -159,6 +159,8 @@ def canonical_observations(request, endpoints):
     case("suspended-grant", "deny", lambda x: x["authority_envelope"].update(status="suspended"))
     case("unsupported-approval", "indeterminate", lambda x: x["authority_envelope"]["required_approvals"][0]
          .update(condition="external approval"))
+    case("approval-trailing-newline", "indeterminate", lambda x: x["authority_envelope"]["required_approvals"][0]
+         .update(condition="amount > 25000\n"))
     case("new-approval", "allow_with_conditions", lambda x: (
         x["request"].update(amount=30000), x["authority_envelope"]["required_approvals"][0].update(approval="second")),
          conditions=["second"])
@@ -226,6 +228,7 @@ def canonical_observations(request, endpoints):
             "noncanonical": b" " + wire(baseline),
             "malformed-unicode": wire(baseline).replace(b'"IN"', b'"\\ud800"'),
             "invalid-time": wire(baseline).replace(b"10:01:00Z", b"25:01:00Z"),
+            "year-zero": wire(baseline).replace(b"2026-07-15T10:01:00Z", b"0000-07-15T10:01:00Z"),
         }
         for name, raw in invalid.items():
             http, response = request(base, "/authority/evaluate/v1", "POST", raw)

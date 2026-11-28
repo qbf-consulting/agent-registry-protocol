@@ -70,3 +70,17 @@ services. It uses canonical inputs derived from the status and authority
 envelope examples, independently recomputes digest values, validates nested
 receipts and rejects inconsistent receipts and malformed bodies. The report
 is written to `artifacts/typescript/network-interoperability-report.json`.
+
+For a minimal discovery-only request, start the Python service with `make run`
+and send the following body from another terminal. Use port 8081 with the
+TypeScript reference server started by `npm --prefix typescript run network-server`.
+
+```sh
+printf '%s' '{"agent_status":null,"authority_envelope":null,"profile":"A","request":{"action":"purchase.submit","agent":"agentreg:example.org:agent-123","amount":null,"currency":null,"jurisdiction":null,"purpose":null,"resource":null,"time":"2026-07-15T10:01:00Z"}}' |
+  curl --fail-with-body -sS -H 'Content-Type: application/json' \
+    --data-binary @- http://127.0.0.1:8000/authority/evaluate/v1
+```
+
+Expect HTTP 200, `decision: not_applicable`, `policy.applicable: false`
+and no receipt. The network report includes complete Profile C request and
+response examples for affirmative, conditional and non-affirmative outcomes.
