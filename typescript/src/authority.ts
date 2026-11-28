@@ -54,7 +54,7 @@ export function evaluateAuthority(input: AuthorityEvaluationInput): Decision<Aut
   if (requestAt < parseTime(envelope.effective_from)) {
     return { outcome: "deny", reasonCodes: ["authority_not_yet_effective"] };
   }
-  if (envelope.effective_until && requestAt > parseTime(envelope.effective_until)) {
+  if (envelope.effective_until && requestAt >= parseTime(envelope.effective_until)) {
     return { outcome: "deny", reasonCodes: ["authority_expired"] };
   }
 

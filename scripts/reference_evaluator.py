@@ -117,7 +117,7 @@ def evaluate_authority(vector_input: dict[str, Any]) -> tuple[str, list[str]]:
     eff_until = envelope.get("effective_until")
     if request_time < eff_from:
         return "deny", ["authority_not_yet_effective"]
-    if eff_until is not None and request_time > _parse_time(eff_until):
+    if eff_until is not None and request_time >= _parse_time(eff_until):
         return "deny", ["authority_expired"]
 
     if request["action"] not in envelope.get("action_classes", []):
