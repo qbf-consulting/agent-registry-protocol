@@ -6,7 +6,23 @@ import { MemoryStore } from "./store.js";
 import type { AuthorityEvaluationInput } from "./types.js";
 
 const now = () => new Date().toISOString();
-const digest = (value: unknown) => `sha256:${createHash("sha256").update(JSON.stringify(value, Object.keys(value as any).sort())).digest("hex")}`;
+// Serialize parsed JSON recursively. A stringify replacer array is a global
+// property allowlist, not a recursive key sort, and drops nested evidence.
+// This is not a complete RFC 8785 input validator or proof profile.
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new TypeError("Cannot digest a non-finite JSON number");
+  }
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new TypeError("Cannot digest a non-JSON value");
+  return encoded;
+}
+const digest = (value: unknown) => `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`;
 
 class InvalidJsonError extends Error {
   constructor() {

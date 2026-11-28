@@ -35,6 +35,10 @@ nav_exclude: true
 
 ## Unreleased
 
+### HTTP evidence digest correction
+
+- Preserve nested parsed JSON, recursively ordered object members, and array order in TypeScript HTTP authority-evaluation and historical selected-record SHA-256 digests. Reject non-finite numbers rather than commit them as JSON null. Previously emitted lossy digests cannot establish integrity of omitted fields: retain historical evidence as originally issued and, where the original inputs are available, re-evaluate or recompute with explicit source and implementation provenance. Digest values can change; no normative requirement or wire shape is changed by this bounded correction. Receipt/result contract reconciliation and complete proof-input conformance remain open under #124.
+
 ### Rust identifier-resolution interoperability experiment
 - Added a standard-library-only Rust implementation of the existing Profile A identifier-resolution contract.
 - Reused `TV-A-01..03` across Python, TypeScript, and Rust and extended cross-runtime evidence without changing normative protocol semantics.
