@@ -47,6 +47,25 @@ def main():
         ts_dec=request(ts,'/authority/evaluate','POST',vector['input'])[1]
         checks.append({'name':'authority-decision-over-http','passed':py_dec['decision']==ts_dec['decision']==vector['expected_outcome'],'python':py_dec['decision'],'typescript':ts_dec['decision']})
         checks.append({'name':'decision-receipts-over-http','passed':py_dec['decision_receipt']['record_type']=='decision-receipt' and ts_dec['decision_receipt']['record_type']=='decision-receipt'})
+        # Exercise all six normative half-open interval vectors through both HTTP services.
+        for name in ('TV-C-04-allow-at-start.json', 'TV-C-05-allow-before-expiry.json', 'TV-C-06-deny-at-expiry.json', 'TV-C-07-deny-after-expiry.json', 'TV-C-08-allow-null-expiry.json', 'TV-C-09-deny-before-start.json'):
+            with (ROOT/'conformance/test-vectors'/name).open() as source:
+                boundary=json.load(source)
+            expected=boundary['expected_outcome']
+            observations={}
+            for runtime,base in (('python',py),('typescript',ts)):
+                status,response=request(base,'/authority/evaluate','POST',boundary['input'])
+                receipt=response['decision_receipt']
+                observations[runtime]={
+                    'status':status,'decision':response['decision'],
+                    'receipt_decision':receipt['decision'],
+                    'receipt_consistent':receipt['record_type']=='decision-receipt' and
+                        receipt['decision']==response['decision'] and receipt['reason_codes']==response['reason_codes']
+                }
+            checks.append({'name':'authority-interval-http-'+boundary['vector_id'],
+                'expected':expected,**observations,
+                'passed':all(o['status']==200 and o['decision']==expected and o['receipt_consistent']
+                             for o in observations.values())})
         client_env=env.copy(); client_env['ARPA_PY_URL']=py; client_env['ARPA_TS_URL']=ts
         client=subprocess.run(['node','typescript/dist/src/network-client-check.js'],cwd=ROOT,env=client_env,text=True,capture_output=True,check=False)
         try: client_result=json.loads(client.stdout.strip().splitlines()[-1])
