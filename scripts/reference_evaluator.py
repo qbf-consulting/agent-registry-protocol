@@ -120,6 +120,8 @@ def evaluate_authority(vector_input: dict[str, Any], *, trace: dict | None = Non
     # Steps 6-9: resolve envelope, verify time/scope narrowing.
     envelope = vector_input.get("authority_envelope")
     if envelope is None:
+        if trace is not None and vector_input["authority_availability"] == "unavailable":
+            return "indeterminate", ["authority_evidence_unavailable"]
         return "deny", ["no_applicable_authority_envelope"]
 
     if trace is not None:

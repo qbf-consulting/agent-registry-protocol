@@ -128,7 +128,7 @@ def canonical_observations(request, endpoints):
     authority["limits"].pop("aggregate")
     status.update(operation="available", restrictions=[])
     baseline = {
-        "profile": "C", "agent_status": status, "authority_envelope": authority,
+        "profile": "C", "agent_status": status, "authority_envelope": authority, "authority_availability": "supplied",
         "request": {"agent": agent, "time": "2026-07-15T10:01:00Z", "action": "purchase.submit",
                     "resource": "account:procurement:regional", "purpose": "approved-supplier-procurement",
                     "currency": "INR", "jurisdiction": "IN", "amount": 20000},
@@ -144,7 +144,9 @@ def canonical_observations(request, endpoints):
     case("allow", "allow", lambda x: None)
     case("conditional", "allow_with_conditions", lambda x: x["request"].update(amount=30000),
          conditions=["human-procurement-owner"])
-    case("no-authority", "deny", lambda x: x.update(authority_envelope=None), False)
+    case("no-authority", "deny", lambda x: x.update(authority_envelope=None, authority_availability="absent"), False)
+    case("unavailable-authority", "indeterminate", lambda x: x.update(
+        authority_envelope=None, authority_availability="unavailable"), False)
     case("no-status", "indeterminate", lambda x: x.update(agent_status=None), False)
     case("stale", "indeterminate", lambda x: x["agent_status"].update(valid_until=x["request"]["time"]), False)
     case("stale-max-age", "indeterminate", lambda x: x["agent_status"].update(
@@ -170,6 +172,7 @@ def canonical_observations(request, endpoints):
     primary_reasons = {
         "allow": "within_scope", "conditional": "within_scope",
         "no-authority": "no_applicable_authority_envelope", "no-status": "missing_status_record",
+        "unavailable-authority": "authority_evidence_unavailable",
         "stale": "status_stale_past_valid_until",
         "stale-max-age": "status_older_than_policy_max_age",
         "future-observation": "status_not_yet_observed_or_effective",
@@ -218,7 +221,9 @@ def canonical_observations(request, endpoints):
         mismatched["agent_status"]["agent_id"] = "agentreg:example.org:another"
         unknown = copy.deepcopy(baseline)
         unknown["authority_envelope"]["constraints"] = ["manual"]
+        contradictory = {**baseline, "authority_availability": "unavailable"}
         invalid = {
+            "contradictory-availability": wire(contradictory),
             "missing-instrumentation": wire(absent), "wrong-subject": wire(mismatched),
             "unknown-material-field": wire(unknown),
             "duplicate": wire(baseline).replace(b'"profile":"C"', b'"profile":"A","profile":"C"'),

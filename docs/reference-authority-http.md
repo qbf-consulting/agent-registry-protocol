@@ -10,9 +10,13 @@ The Python and TypeScript reference services accept `POST /authority/evaluate/v1
 with a [bounded reference input](../schemas/reference-authority-input.schema.json).
 Use Profile C to exercise the evaluation and receipt path. Use Profile A for
 discovery-only non-applicability. The request names an agent, action and explicit
-evaluation time. Supply the status projection and direct authority envelope or
-set either explicitly to JSON null when unavailable. A missing member or
-mismatched subject returns HTTP 422.
+evaluation time. Supply the status projection or set it explicitly to JSON null when unavailable.
+For authority evidence, use `authority_availability: supplied` with a direct
+authority envelope. A null envelope requires `absent` if the supplied context
+establishes absence, or `unavailable` if resolution failed or the caller lacks
+the evidence. With otherwise usable status, these produce deny and
+indeterminate respectively. A missing member, inconsistent availability
+claim or mismatched subject returns HTTP 422.
 
 The local policy `arpa:reference:bounded-authority` version `1` evaluates
 supplied status freshness at the request time, with a 300-second maximum age
@@ -76,7 +80,7 @@ and send the following body from another terminal. Use port 8081 with the
 TypeScript reference server started by `npm --prefix typescript run network-server`.
 
 ```sh
-printf '%s' '{"agent_status":null,"authority_envelope":null,"profile":"A","request":{"action":"purchase.submit","agent":"agentreg:example.org:agent-123","amount":null,"currency":null,"jurisdiction":null,"purpose":null,"resource":null,"time":"2026-07-15T10:01:00Z"}}' |
+printf '%s' '{"agent_status":null,"authority_availability":"unavailable","authority_envelope":null,"profile":"A","request":{"action":"purchase.submit","agent":"agentreg:example.org:agent-123","amount":null,"currency":null,"jurisdiction":null,"purpose":null,"resource":null,"time":"2026-07-15T10:01:00Z"}}' |
   curl --fail-with-body -sS -H 'Content-Type: application/json' \
     --data-binary @- http://127.0.0.1:8000/authority/evaluate/v1
 ```

@@ -184,15 +184,44 @@
           "type": "null"
         }
       ]
+    },
+    "authority_availability": {
+      "enum": [
+        "supplied",
+        "absent",
+        "unavailable"
+      ]
     }
   },
   "required": [
     "profile",
     "request",
     "agent_status",
-    "authority_envelope"
+    "authority_envelope",
+    "authority_availability"
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sankarshanmukhopadhyay.github.io/agent-registry-protocol/schemas/reference-authority-input.schema.json",
-  "title": "Bounded Reference Authority Evaluation Input"
+  "title": "Bounded Reference Authority Evaluation Input",
+  "if": {
+    "properties": {
+      "authority_availability": {
+        "const": "supplied"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "authority_envelope": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "authority_envelope": {
+        "type": "null"
+      }
+    }
+  }
 }

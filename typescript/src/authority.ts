@@ -67,7 +67,12 @@ export function evaluateAuthority(input: AuthorityEvaluationInput, trace?: Autho
   }
 
   const envelope = input.authority_envelope;
-  if (!envelope) return { outcome: "deny", reasonCodes: ["no_applicable_authority_envelope"] };
+  if (!envelope) {
+    if (trace && input.authority_availability === "unavailable") {
+      return { outcome: "indeterminate", reasonCodes: ["authority_evidence_unavailable"] };
+    }
+    return { outcome: "deny", reasonCodes: ["no_applicable_authority_envelope"] };
+  }
 
   if (trace) {
     const record = envelope as typeof envelope & {

@@ -50,5 +50,6 @@ export interface AuthorityEvaluationInput {
   profile: Profile;
   agent_status?: AgentStatus | null;
   authority_envelope?: AuthorityEnvelope | null;
+  authority_availability?: "supplied" | "absent" | "unavailable";
   request: AuthorityRequest;
 }
