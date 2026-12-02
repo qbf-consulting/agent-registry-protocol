@@ -8,6 +8,8 @@ nav_exclude: true
 
 ## Unreleased
 
+- Correct the Python reference historical endpoint to return indeterminate reconstruction and unavailable integrity when its local store cannot substantiate history completeness or verification. Explicit recording-time cutoff requests are rejected. Clients must not rely on prior complete/verified claims. Tracks #130; no Candidate contract change.
+
 - Add opt-in `POST /authority/evaluate/v1` to both reference services for schema-validated, unsigned authority evaluation evidence. Keep the legacy vector endpoint and its digest subject. The proposed Candidate amendment permits empty evaluated-authority lists for non-affirmative outcomes when no record was evaluated. A nested receipt, when supplied, must now validate against its record schema.
 
 - Correct Python and TypeScript authority evaluators to enforce the existing half-open validity interval at `effective_until`. Shared conformance vectors cover the inclusive start, exclusive end, and null upper bound; no normative or wire-contract change. Tracks #122.

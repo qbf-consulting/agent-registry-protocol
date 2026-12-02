@@ -53,4 +53,5 @@ def test_historical_resolution_separates_requested_and_current_state():
     assert body['requested_time']==status['effective_at']
     assert 'state_at_requested_time' in body
     assert 'current_state' in body
-    assert body['reconstruction_status']=='authoritative_complete'
+    assert body['reconstruction_status']=='indeterminate'
+    assert body['evidence']['integrity_status']=='not_available'
