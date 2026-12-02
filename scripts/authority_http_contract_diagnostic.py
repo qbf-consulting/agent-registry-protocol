@@ -154,6 +154,13 @@ def canonical_observations(request, endpoints):
     case("future-observation", "indeterminate", lambda x: x["agent_status"].update(
         observed_at="2026-07-15T10:01:01Z"), False)
     case("discovery", "not_applicable", lambda x: x.update(profile="A"), False)
+    # Half-open authority interval at the execution instant; status remains fresh.
+    case("at-authority-start", "allow", lambda x: x["authority_envelope"].update(effective_from=x["request"]["time"]))
+    case("before-authority-start", "deny", lambda x: x["authority_envelope"].update(effective_from="2026-07-15T10:01:01Z"))
+    case("just-before-authority-expiry", "allow", lambda x: x["authority_envelope"].update(effective_until="2026-07-15T10:01:01Z"))
+    case("at-authority-expiry", "deny", lambda x: x["authority_envelope"].update(effective_until=x["request"]["time"]))
+    # These are supplied status snapshots, not registry historical reconstruction.
+    case("revoked-at-execution", "deny", lambda x: x["authority_envelope"].update(status="revoked"))
     case("different-action", "deny", lambda x: x["request"].update(action="purchase.cancel"))
     case("different-resource", "deny", lambda x: x["request"].update(resource="other"))
     case("different-purpose", "deny", lambda x: x["request"].update(purpose="other"))
