@@ -65,11 +65,11 @@ Documentary examination only, against the main baseline above. Candidate section
 | Execution | §25.2 and §§9.5, 14.1: receipt and enforcement boundary | Matching identifiers do not establish actual execution; #114 remains open. |
 | Competence | §§9.2–9.3: proof and authority chains are distinct | Independently authenticated evidence must also establish issuer competence. |
 
-The versioned HTTP route evaluates supplied direct grants under a bounded local policy; the legacy route retains different digest semantics. The versioned receipt is unsigned and non-reusable. Neither route alone proves a historical delegation chain, satisfied approval, or external action. Existing historical, authority-at-commitment and operational-receipt-binding checks are wired into `make validate`; actual scenario execution for this assessment remains pending.
+The versioned HTTP route evaluates supplied direct grants under a bounded local policy; the legacy route retains different digest semantics. The versioned receipt is unsigned and non-reusable. Neither route alone proves a historical delegation chain, satisfied approval, or external action. Existing historical, authority-at-commitment and operational-receipt-binding checks are wired into `make validate`; the existing checks were executed in CI as described below.
 
-### EAGF comparison in progress
+### EAGF revision 04 comparative assessment
 
-Source: [draft-luna-eagf-agent-delegation-semantics-04](https://www.ietf.org/archive/id/draft-luna-eagf-agent-delegation-semantics-04.html), David Luna, 27 November 2026, individual Internet-Draft, intended Informational, work in progress. Indexed excerpts from the IETF archive and Datatracker revision 04 were accessible; direct full-text retrieval failed. The following is a partial mapping, not a complete review of the draft or its external rule catalogue.
+Source: [draft-luna-eagf-agent-delegation-semantics-04](https://www.ietf.org/archive/id/draft-luna-eagf-agent-delegation-semantics-04.html), David Luna, 27 November 2026, individual Internet-Draft, intended Informational, work in progress. Full published text examined using the supplied 19-page print copy of the IETF archive TXT (2 December 2026). This assessment covers the draft, not the separate WO-013/014 rule catalogue or the cited EAGF implementation.
 
 | EAGF section | ARPA comparison and residual obligation |
 |---|---|
@@ -81,6 +81,22 @@ Source: [draft-luna-eagf-agent-delegation-semantics-04](https://www.ietf.org/arc
 | §5.6 REQ-6 | ARPA relationship and accountable entity records can contribute evidence; the organizational accountability relationship cannot be inferred from operation alone. |
 | §5.7 REQ-7 | §§9.3, 19.12 and 26 preserve contextual reliance boundaries; no automatic trust transfer is established. |
 | §5.8 REQ-8 | Historical reconstruction and preserved decision context are complementary, not interchangeable. Later correction of effective state does not rewrite prior knowledge; integrity does not prove completeness or continuing authority. |
+
+### Additional source-grounded findings
+
+- §§3–4 and 5.2: distinguish recommendation, adoption, standing policy, case-specific decision and later release. A no-decision-required rule is a separate branch, outside the affirmative decision-bound proposition. Adverse determinations require a content-bound decision record; for other decisions the record is recommended. A mutable locator is insufficient. A digest without resolvable content and competent adoption is also insufficient. ARPA evaluation receipts cannot substitute for adoption evidence.
+- §§5.2–5.3: resolve the actual superseding authorizing act, its validity and revocation, and preserve material context. Distinguish account, approver and observations presented to the approver. Mapping a broader mission to a specific release loses meaning unless those bindings survive.
+- §§5.1, 7.2 and 8: organizational purpose and exclusions are not operation entitlements. Aggregate consumption requires a competent accounting source and ordering/concurrency semantics outside the bounded evaluator.
+- §§5.5, 7.3: evidence kind and producer labels do not establish independence. A service account may be a competent adopter only under the applicable adoption rule; human-only policies require separate evidence. Non-self-report evidence alone is not necessarily sufficient.
+- §§5.8, 6 and 8.1: append-only content binding and third-party verification preserve historical context, not completeness or continuing validity. ARPA can contribute authority status, but not necessarily organizational decision status. A cached validity flag cannot establish a timely authoritative check. EAGF distinguishes design from operational conformance and recommends NOT DEMONSTRATED for missing status evidence.
+- §9: scoped disclosure and retention obligations may limit independent reconstruction. Withheld material evidence cannot be converted into success; a verifier may use independently justified privacy-preserving evidence rather than require indiscriminate disclosure.
+- §4 prohibits aggregate reliance scores across organizational boundaries; ARPA status dimensions cannot be collapsed into a score that substitutes for competence or authority. Appendix A maps draft requirements to external rule IDs, not their full text. §7 reports author implementation experience, not independently reproduced behavior.
+
+No normative conflict requiring an ARPA amendment has been established. No lossless translation, EAGF conformance or operational interoperability has been demonstrated.
+
+### Existing executable evidence (WP1)
+
+[Validate run 46791185250](https://github.com/qbf-consulting/agent-registry-protocol/actions/runs/46791185250), commit `a22d2d7313e6ec1344e08dbde96e17a5340b1f88`, repository job 143153752396: authority-at-commitment 10/10; historical vectors 15/15; bitemporal selection 8/8; TypeScript historical 15/15 and bitemporal 8/8; Python tests 47 passed; cross-runtime equivalence 33/33; HTTP loopback 13/13. Pages and DCO also passed. The historical Python vector validator checks supplied result records, while bitemporal selection executes a modeled algorithm. The HTTP harness exercises six half-open interval cases through the legacy route and separately calls the canonical diagnostic. The legacy schema diagnostic reports 10 invalid receipts and 10 invalid results; this is not canonical route failure. The cross-runtime composition report explicitly excludes independent observation and actual receipt binding. These are repository-controlled runs, not independent deployment evidence. Targeted canonical scenario coverage still requires inspection and any necessary extension.
 
 ### Adversarial implications to carry into WP3
 
