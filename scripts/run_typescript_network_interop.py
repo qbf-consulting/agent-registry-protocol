@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, os, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from authority_http_contract_diagnostic import canonical_observations, observe
+from research_composite_experiment import run as composite_experiment
 
 ROOT=Path(__file__).resolve().parents[1]
 ART=ROOT/'artifacts/typescript/network-interoperability-report.json'
@@ -72,6 +73,7 @@ def main():
                 'passed':all(o['status']==200 and o['decision']==expected and o['receipt_consistent']
                              for o in observations.values())})
         canonical_contract=canonical_observations(request, (('python',py),('typescript',ts)))
+        research_composite=composite_experiment(request, (('python',py),('typescript',ts)))
         contract_diagnostic=observe(request, (('python',py),('typescript',ts)), vector['input'])
         client_env=env.copy(); client_env['ARPA_PY_URL']=py; client_env['ARPA_TS_URL']=ts
         client=subprocess.run(['node','typescript/dist/src/network-client-check.js'],cwd=ROOT,env=client_env,text=True,capture_output=True,check=False)
@@ -91,11 +93,13 @@ def main():
       'transport':'HTTP loopback','checks':checks,
       'authority_http_contract_diagnostic':contract_diagnostic,
       'canonical_authority_http_contract':canonical_contract,
+      'research_composite_experiment':research_composite,
       'summary':{'total':len(checks),'passed':sum(c['passed'] for c in checks),'failed':sum(not c['passed'] for c in checks)},
       'assurance_boundary':['Both services are repository-controlled implementations.','Loopback HTTP interoperability is implementation evidence, not external certification or organisational independence.','Production persistence, key custody, cryptographic proof verification and federation remain outside this harness.']
     }
     ART.parent.mkdir(parents=True,exist_ok=True); ART.write_text(json.dumps(report,indent=2)+'\n')
     print(f"TypeScript network interoperability: {report['summary']['passed']}/{report['summary']['total']} checks passed")
+    print('Composite research experiment:', len(research_composite['results']), 'cases passed')
     print('Canonical authority HTTP contract:', json.dumps(canonical_contract['summary'], sort_keys=True))
     print('Legacy authority HTTP schema diagnostic:', json.dumps(contract_diagnostic['summary'], sort_keys=True))
     return 1 if report['summary']['failed'] else 0
