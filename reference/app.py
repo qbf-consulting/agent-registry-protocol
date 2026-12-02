@@ -97,7 +97,10 @@ def resolve_agent(agent_id:str,at:str|None=Query(None)):
     return {'agent':core[-1],'records':records,'resolution_time':now(),'at':at,'authoritativeness':'authoritative','projection_lag_seconds':0}
 
 @app.get('/agents/{agent_id}/historical-resolution')
-def historical_resolution(agent_id:str, at:str=Query(...)):
+def historical_resolution(agent_id:str, request:Request, at:str=Query(...)):
+    if 'evidence_as_of' in request.query_params or 'history_complete_through' in request.query_params:
+        return problem(422,'ARPA-HISTORICAL-CUTOFF-UNSUPPORTED','Historical evidence cutoff unsupported',
+                       'This reference service cannot select or attest history by recording-time cutoff')
     historical=store.records_for_subject(agent_id,at)
     current=store.records_for_subject(agent_id)
     historical_status=[r for r in historical if r.get('record_type')=='status']
@@ -126,14 +129,14 @@ def historical_resolution(agent_id:str, at:str=Query(...)):
         'evaluation_time':now(),
         'state_at_requested_time':hs,
         'current_state':cs,
-        'reconstruction_status':'authoritative_complete',
+        'reconstruction_status':'indeterminate',
         'selected_records':selected,
         'event_checkpoint':'event:'+checkpoint,
         'later_material_events':material,
-        'historical_effect':'governance_defined' if any(x['historical_effect']=='governance_defined' for x in material) else ('prospective' if material else 'none'),
-        'retention':{'evidence_available':True,'status':'available','boundary':None},
-        'evidence':{'references':['event:'+checkpoint],'integrity_status':'verified','lineage_mechanism':'repository-sqlite-event-sequence'},
-        'warnings':['current state differs from historical state'] if hs!=cs else []
+        'historical_effect':'indeterminate',
+        'retention':{'evidence_available':True,'status':'indeterminate','boundary':None},
+        'evidence':{'references':['event:'+checkpoint] if checkpoint != '0' else [],'integrity_status':'not_available','lineage_mechanism':None},
+        'warnings':['History completeness, event coverage, integrity and retrospective effects are not verified; selected records are provisional.'] + (['current state differs from historical state'] if hs!=cs else [])
     }
 
 @app.get('/agents/{agent_id}/status')
