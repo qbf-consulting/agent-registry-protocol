@@ -41,6 +41,18 @@ ARPA should not become a catalogue of unconstrained agent-governance aspirations
 | RQ-011 | How should ARPA compose with trust registries, verifiable credentials, DIDs, A2A, MCP-style agent ecosystems and risk-assessment systems? | Integration maps |
 | RQ-012 | What does assurance mean for an agent registry before external certification exists? | Assurance boundary note |
 
+## Active research tranche: retrospective execution-time authority
+
+Under what conditions can an independent verifier establish that an observed agent action was bound to an identifiable organizational decision and performed within the scope of authority effective at execution time, using ARPA-resolved authority state and independently verifiable evidence?
+
+This informative tranche connects RQ-003, RQ-007, RQ-011 and RQ-012. Track progress in [#129](https://github.com/qbf-consulting/agent-registry-protocol/issues/129), with [WP1](https://github.com/qbf-consulting/agent-registry-protocol/issues/130) establishing the temporal baseline, [WP2](https://github.com/qbf-consulting/agent-registry-protocol/issues/131) examining EAGF decision evidence and [WP3](https://github.com/qbf-consulting/agent-registry-protocol/issues/132) examining composite evidence sufficiency. Consolidated findings and architectural disposition remain parent-issue obligations.
+
+The starting baseline is Candidate v0.10.0 at commit `d9b640b39ecf7392f42568a9d39359c894cabddb`, including the bounded HTTP contract in #127. The [historical resolution model](historical-authority-resolution.md) distinguishes requested-time state from current state; the experimental evidence-cutoff profile is not normative. The [reference HTTP evaluation](reference-authority-http.md) produces unsigned reference receipts, not proof of execution. The [receipt binding experiment](operational-receipt-binding.md) checks structural consistency only.
+
+A working hypothesis is that an affirmative determination requires independently established decision provenance and competence, binding to the observed action and executing subject, a defensible execution instant, effective authority and satisfied applicable conditions, and trustworthy evidence lineage. This is a hypothesis to challenge, not an accepted protocol requirement. Missing, conflicting, withheld or unverifiable evidence cannot establish the affirmative proposition. Later material events and the applicable historical-effect rules must be considered without conflating retrospective assessment with current permission.
+
+Independent evidence and receipt verification remain owned by #113 and #114. No EAGF normative dependency, production assurance or interoperability claim is introduced. Research results must distinguish documentary analysis, synthetic fixtures, actual reference consumer execution and independent deployment evidence.
+
 ## Evaluation criteria
 
 A research output is useful when it improves at least one of these properties:
