@@ -53,6 +53,45 @@ A working hypothesis is that an affirmative determination requires independently
 
 Independent evidence and receipt verification remain owned by #113 and #114. No EAGF normative dependency, production assurance or interoperability claim is introduced. Research results must distinguish documentary analysis, synthetic fixtures, actual reference consumer execution and independent deployment evidence.
 
+## Interim research findings (WP1 and WP2)
+
+Documentary examination only, against the main baseline above. Candidate sections refer to the repository specification, not the differently numbered published Internet-Draft.
+
+| Proposition | Candidate contract | Evidence boundary |
+|---|---|---|
+| Effective authority | §§18.4–18.5, HARDENING §2, PP-03 §3: narrowing and half-open intervals | A null end does not defeat revocation; a timestamp asserted by an agent is not proof of execution time. |
+| Retrospective state | §§21.4–21.4.2, 28.5: effective history, later events, retention and integrity | Experimental evidence cutoff concerns authoritative recording, not what a client observed. |
+| Decision binding | §§18.6, 28.9: request and evaluation context, bounded reuse | An authority evaluation is not necessarily the organization's adoption of a decision. |
+| Execution | §25.2 and §§9.5, 14.1: receipt and enforcement boundary | Matching identifiers do not establish actual execution; #114 remains open. |
+| Competence | §§9.2–9.3: proof and authority chains are distinct | Independently authenticated evidence must also establish issuer competence. |
+
+The versioned HTTP route evaluates supplied direct grants under a bounded local policy; the legacy route retains different digest semantics. The versioned receipt is unsigned and non-reusable. Neither route alone proves a historical delegation chain, satisfied approval, or external action. Existing historical, authority-at-commitment and operational-receipt-binding checks are wired into `make validate`; actual scenario execution for this assessment remains pending.
+
+### EAGF comparison in progress
+
+Source: [draft-luna-eagf-agent-delegation-semantics-04](https://www.ietf.org/archive/id/draft-luna-eagf-agent-delegation-semantics-04.html), David Luna, 27 November 2026, individual Internet-Draft, intended Informational, work in progress. Indexed excerpts from the IETF archive and Datatracker revision 04 were accessible; direct full-text retrieval failed. The following is a partial mapping, not a complete review of the draft or its external rule catalogue.
+
+| EAGF section | ARPA comparison and residual obligation |
+|---|---|
+| §5.1 REQ-1 | Candidate §18.4 constrains downstream grants. Organizational purpose and cumulative consumption require applicable policy and evidence; the bounded direct-grant HTTP path does not implement aggregate consumption. |
+| §5.2 REQ-2 | §§18.6, 25.2 and 28.9 support evidence linkage, but a decision receipt is not automatically an organizational adoption record. Stable reference, competent adopter and supersession need independent evidence. |
+| §5.3 REQ-3 | Action context and inherited constraints overlap with §§18.4 and 22. A handoff may lose organizational context not represented by an ARPA request; no lossless mapping is established. |
+| §5.4 REQ-4 | Execution receipts can reference outputs; no business outcome follows merely from tool success. Outcome observation remains external. |
+| §5.5 REQ-5 | §§9.2 and 25 distinguish evidentiary obligations from proof alone; independent execution evidence remains #114. |
+| §5.6 REQ-6 | ARPA relationship and accountable entity records can contribute evidence; the organizational accountability relationship cannot be inferred from operation alone. |
+| §5.7 REQ-7 | §§9.3, 19.12 and 26 preserve contextual reliance boundaries; no automatic trust transfer is established. |
+| §5.8 REQ-8 | Historical reconstruction and preserved decision context are complementary, not interchangeable. Later correction of effective state does not rewrite prior knowledge; integrity does not prove completeness or continuing authority. |
+
+### Adversarial implications to carry into WP3
+
+- An authentic decision can be reused for a different action: require binding to subject, exact action, policy and applicable time.
+- A grant can be valid at approval yet revoked before execution: evaluate historical authority at an independently evidenced action boundary, not receipt issuance.
+- A late correction can change retrospective state without changing the original evidence set: retain both determinations and the recording cutoff.
+- Individually valid purchases may exceed an aggregate mandate: require consumption evidence where the policy applies; direct-grant reference allow is insufficient.
+- A signed execution receipt may be an authentic self-report rather than externally witnessed occurrence: distinguish proof of origin from evidence of action.
+
+These are analytical counterexamples, not executed tests. No full EAGF conformance, interoperability, or independent assurance is asserted.
+
 ## Evaluation criteria
 
 A research output is useful when it improves at least one of these properties:
