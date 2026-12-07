@@ -45,6 +45,9 @@ def admit(action, authority, approval, decision, anchors, status_source, databas
     require(set(authority) == allowed_authority, 'unsupported authority extension or parent chain')
     require(authority['issuer'] == action['principal'], 'principal issuer mismatch')
     schema(authority, 'authority-envelope')
+    allowed_decision = set(json.loads((ROOT/'examples/valid/decision-receipt.json').read_text())) | {'authority_digest', 'approval_digest', 'status_digest'}
+    require(set(decision) == allowed_decision, 'unsupported decision extension')
+    require(set(approval) == {'record_id', 'subject', 'request_digest', 'policy', 'issuer', 'proof'}, 'unsupported approval extension')
     schema(decision, 'decision-receipt')
     interval(authority, now)
     interval(decision, now)
@@ -68,6 +71,7 @@ def admit(action, authority, approval, decision, anchors, status_source, databas
         db.execute('CREATE TABLE IF NOT EXISTS effects (transaction_id TEXT PRIMARY KEY, action BLOB NOT NULL)')
         db.execute('BEGIN IMMEDIATE')
         status = status_source()
+        require(isinstance(status, dict) and set(status) == {'record_id', 'subject', 'observed_at', 'state', 'authority_digest', 'issuer', 'proof'}, 'status unavailable or unsupported')
         verify(status, anchors, purpose='security_suspension', subject=authority['record_id'], now=now)
         require(type(status['observed_at']) is int and 0 <= now-status['observed_at'] <= 120, 'status unavailable/stale/future')
         require(status['state'] == 'active', 'current authority revoked or unknown')

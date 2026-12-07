@@ -130,3 +130,19 @@ def test_material_action_substitution(tmp_path, field, value):
     a[field]=value
     with pytest.raises(ProofRejected): call()
     assert not db.exists()
+
+
+@pytest.mark.parametrize('record', ['decision','approval','status'])
+def test_signed_unsupported_record_extension(tmp_path, record):
+    a,g,p,s,d,t,sign,db,call=setup(tmp_path)
+    value,issuer,purpose={'decision':(d,'sandbox:evaluator','receipt_signing'),'approval':(p,'sandbox:approver','governance_decision'),'status':(s,'sandbox:status','security_suspension')}[record]
+    value['critical']=['unknown']
+    sign(value,issuer,purpose)
+    with pytest.raises(ProofRejected): call()
+    if db.exists(): assert observe(db,a['transaction']) is None
+
+
+def test_unavailable_status_cannot_commit(tmp_path):
+    a,g,p,s,d,t,sign,db,call=setup(tmp_path)
+    with pytest.raises(ProofRejected): admit(a,g,p,d,t,lambda:None,db,now=NOW)
+    assert observe(db,a['transaction']) is None
