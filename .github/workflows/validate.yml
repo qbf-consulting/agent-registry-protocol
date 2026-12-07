@@ -34,6 +34,7 @@ jobs:
         run: make network-interop
       - name: Exercise proof-bearing sandbox and data-only verifier
         run: |
+          python3 -m pytest -q tests/test_commitment_proofs.py tests/test_commitment_gate.py --junitxml=artifacts/verifiable-commitment-tests.xml
           python3 scripts/run_verifiable_commitment.py --output artifacts/verifiable-commitment
           node scripts/verify_commitment_pack.mjs artifacts/verifiable-commitment artifacts/verifiable-commitment/trust.json
       - name: Upload interoperability evidence
@@ -41,6 +42,7 @@ jobs:
         with:
           name: arpa-candidate-evidence
           path: |
+            artifacts/verifiable-commitment-tests.xml
             artifacts/verifiable-commitment/
             artifacts/interoperability/
             artifacts/operational-reliance/

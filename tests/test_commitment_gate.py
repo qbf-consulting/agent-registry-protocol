@@ -61,3 +61,64 @@ def test_rollback(tmp_path):
 def test_cli_pack(tmp_path):
     run(tmp_path/'pack')
     assert (tmp_path/'pack'/'execution.json').exists()
+
+
+@pytest.mark.parametrize('mutation', ['output','task','effect','no-effect','result','runtime','artifacts'])
+def test_execution_evidence_against_ledger(tmp_path, mutation):
+    import json
+    import sqlite3
+    from commitment_gate import verify_execution
+    from commitment_proofs import load
+    output=tmp_path/'pack'
+    run(output)
+    read=lambda name: load((output/(name+'.json')).read_bytes())
+    receipt, action, decision, anchors = (read(n) for n in ['execution','action','decision','trust'])
+    assert verify_execution(receipt,action,decision,anchors,output/'ledger.sqlite',now=NOW)
+    if mutation == 'effect':
+        with sqlite3.connect(output/'ledger.sqlite') as db:
+            db.execute('UPDATE effects SET action=?', ('{}',))
+    elif mutation == 'no-effect':
+        with sqlite3.connect(output/'ledger.sqlite') as db: db.execute('DELETE FROM effects')
+    else:
+        fields={'output':('output_digest','sha256:'+'0'*64),'task':('task_id','other'),'result':('result','failure'),'runtime':('runtime_id','other'),'artifacts':('artifact_digests',[])}
+        field,value=fields[mutation]; receipt[field]=value
+        # Competent local signer authenticates the wrong claim: semantics must reject.
+        *_, replacement_anchors, sign = fixture()
+        sign(receipt, 'sandbox:executor', 'receipt_signing')
+        anchors.update(replacement_anchors)
+    with pytest.raises(ProofRejected): verify_execution(receipt,action,decision,anchors,output/'ledger.sqlite',now=NOW)
+
+
+def test_audit_disclosure_scope_credential_and_exclusive_expiry(tmp_path):
+    import hashlib
+    from commitment_gate import disclose
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    call()
+    policy={'credential_sha256':hashlib.sha256(b'test-capability').hexdigest(), 'valid_from':NOW, 'valid_until':NOW+60, 'transactions':[a['transaction']]}
+    assert disclose(db,a['transaction'],'test-capability',policy,now=NOW)==a
+    for txn, credential, now in [(a['transaction'],'wrong',NOW),('other','test-capability',NOW),(a['transaction'],'test-capability',NOW+60),(a['transaction'],'test-capability',NOW-1)]:
+        with pytest.raises(ProofRejected): disclose(db,txn,credential,policy,now=now)
+
+
+@pytest.mark.parametrize('field,value', [('derives_from','other'),('constraints',['unfulfilled']),('critical',['unknown'])])
+def test_signed_unsupported_authority_cannot_allow(tmp_path, field, value):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    g[field]=value
+    sign(g,'sandbox:buyer','delegation_issuance')
+    with pytest.raises(ProofRejected): call()
+    assert not db.exists()
+
+
+def test_authorized_changed_action_cannot_reuse_transaction(tmp_path):
+    from commitment_gate import digest
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    original=copy.deepcopy(a)
+    call()
+    a['amount']+=1
+    p['request_digest']=digest(a)
+    sign(p,'sandbox:approver','governance_decision')
+    d['request_digest']=digest(a)
+    d['approval_digest']=digest(p)
+    sign(d,'sandbox:evaluator','receipt_signing')
+    with pytest.raises(ProofRejected, match='idempotency conflict'): call()
+    assert observe(db, a['transaction']) == original

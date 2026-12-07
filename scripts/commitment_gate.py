@@ -87,3 +87,34 @@ def observe(database, transaction):
     with sqlite3.connect(database) as db:
         row = db.execute('SELECT action FROM effects WHERE transaction_id=?', (transaction,)).fetchone()
     return None if row is None else json.loads(row[0])
+
+
+def verify_execution(receipt, action, decision, anchors, database, *, now):
+    """Verify signed execution evidence against the actual ledger, not exported claims."""
+    schema(receipt, 'execution-receipt')
+    verify(receipt, anchors, purpose='receipt_signing', subject=action['agent'], now=now)
+    require(receipt['issuer'] == receipt['runtime_id'], 'runtime identity mismatch')
+    require(receipt['task_id'] == action['task'] and receipt['agent_id'] == action['agent'] and receipt['principal'] == action['principal'], 'execution subject mismatch')
+    require(receipt['beneficiary'] == action['counterparty'] and receipt['policy_version'] == action['policy'], 'execution context mismatch')
+    require(receipt['authority_decision_receipt'] == decision['record_id'] and receipt['authority_envelope_id'] in decision['evaluated_authority_records'], 'execution decision mismatch')
+    require(receipt['action_class'] == action['action'] and receipt['resource'] == action['resource'], 'execution action mismatch')
+    require(timestamp(decision['evaluation_time']) <= timestamp(receipt['start_time']) <= timestamp(receipt['completion_time']) <= now, 'execution time mismatch')
+    observed = observe(database, action['transaction'])
+    require(observed == action, 'no matching observed effect')
+    require(receipt['result'] == 'success' and receipt['input_digest'] == digest(action) and receipt['output_digest'] == digest(observed), 'execution digest/result mismatch')
+    require(receipt['artifact_digests'] == [digest(observed)] and receipt['side_effects'] == [action['transaction']], 'execution artifacts mismatch')
+    return True
+
+
+def disclose(database, transaction, credential, policy, *, now):
+    """Local capability-controlled audit read; operator supplies policy separately.
+
+    Enforces disclosure expiry, not deletion or storage retention. Never expose
+    this helper as a remote authentication service.
+    """
+    import hmac
+    token_digest = hashlib.sha256(credential.encode()).hexdigest()
+    require(hmac.compare_digest(token_digest, policy['credential_sha256']), 'audit access denied')
+    require(policy['valid_from'] <= now < policy['valid_until'], 'audit disclosure window expired')
+    require(transaction in policy['transactions'], 'audit scope denied')
+    return observe(database, transaction)

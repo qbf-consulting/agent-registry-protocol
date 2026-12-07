@@ -8,7 +8,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from commitment_proofs import SUITE, canonical, signed_bytes, utc, verify
-from commitment_gate import ROOT, admit, digest, observe, schema
+from commitment_gate import ROOT, admit, digest, observe, schema, verify_execution
 
 NOW = 1796083200
 
@@ -69,13 +69,14 @@ def run(output):
     sign(receipt, 'sandbox:executor', 'receipt_signing')
     schema(receipt, 'execution-receipt')
     verify(receipt, anchors, purpose='receipt_signing', subject=action['agent'], now=NOW)
+    verify_execution(receipt, action, decision, anchors, database, now=NOW)
     records = {'action': action, 'authority':authority, 'approval':approval, 'status':status, 'decision':decision, 'execution':receipt, 'effect':effect, 'trust':anchors}
     for name, value in records.items():
         (output/(name+'.json')).write_bytes(canonical(value))
     manifest = {'source_revision':subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip(),
                 'working_tree_dirty':bool(subprocess.check_output(['git','status','--porcelain'], cwd=ROOT, text=True)),
                 'time':NOW, 'files':{name+'.json':digest(value) for name,value in records.items()}, 'outcome':outcome,
-                'limitations':['Synthetic local authority and status', 'Fresh random test keys; no private key persisted', 'Unilateral sandbox only', 'No independent operator or real institutional competence', 'No crash-safe receipt delivery or remote revocation guarantee', 'No disclosure/retention enforcement yet']}
+                'limitations':['Synthetic local authority and status', 'Fresh random test keys; no private key persisted', 'Unilateral sandbox only', 'No independent operator or real institutional competence', 'No crash-safe receipt delivery or remote revocation guarantee', 'Local disclosure helper only; no storage deletion/retention guarantee']}
     (output/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
     print(json.dumps(manifest, indent=2))
 
