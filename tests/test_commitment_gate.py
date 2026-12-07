@@ -122,3 +122,11 @@ def test_authorized_changed_action_cannot_reuse_transaction(tmp_path):
     sign(d,'sandbox:evaluator','receipt_signing')
     with pytest.raises(ProofRejected, match='idempotency conflict'): call()
     assert observe(db, a['transaction']) == original
+
+
+@pytest.mark.parametrize('field,value', [('amount',90001),('currency','USD'),('counterparty','sandbox:other'),('resource','opportunity:43')])
+def test_material_action_substitution(tmp_path, field, value):
+    a,g,p,s,d,t,sign,db,call=setup(tmp_path)
+    a[field]=value
+    with pytest.raises(ProofRejected): call()
+    assert not db.exists()

@@ -74,6 +74,7 @@ def run(output):
     for name, value in records.items():
         (output/(name+'.json')).write_bytes(canonical(value))
     manifest = {'source_revision':subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip(),
+                'checks':{'canonical_record_schemas':'passed', 'local_admission':'passed', 'actual_ledger_effect':'observed', 'signed_execution_against_ledger':'passed', 'independent_operation':'not performed', 'institutional_authority':'not established'},
                 'working_tree_dirty':bool(subprocess.check_output(['git','status','--porcelain'], cwd=ROOT, text=True)),
                 'time':NOW, 'files':{name+'.json':digest(value) for name,value in records.items()}, 'outcome':outcome,
                 'limitations':['Synthetic local authority and status', 'Fresh random test keys; no private key persisted', 'Unilateral sandbox only', 'No independent operator or real institutional competence', 'No crash-safe receipt delivery or remote revocation guarantee', 'Local disclosure helper only; no storage deletion/retention guarantee']}
