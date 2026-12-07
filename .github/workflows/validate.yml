@@ -32,11 +32,16 @@ jobs:
         run: make cross-runtime
       - name: Run Python-TypeScript network interoperability
         run: make network-interop
+      - name: Exercise proof-bearing sandbox and data-only verifier
+        run: |
+          python3 scripts/run_verifiable_commitment.py --output artifacts/verifiable-commitment
+          node scripts/verify_commitment_pack.mjs artifacts/verifiable-commitment artifacts/verifiable-commitment/trust.json
       - name: Upload interoperability evidence
         uses: actions/upload-artifact@v7
         with:
           name: arpa-candidate-evidence
           path: |
+            artifacts/verifiable-commitment/
             artifacts/interoperability/
             artifacts/operational-reliance/
             artifacts/operational-assessment/

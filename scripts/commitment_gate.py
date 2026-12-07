@@ -1,0 +1,89 @@
+"""Local sandbox admission and ledger effect. See docs/verifiable-commitment.md."""
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
+from commitment_proofs import canonical, verify, timestamp, ProofRejected
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def digest(value):
+    return 'sha256:' + hashlib.sha256(canonical(value)).hexdigest()
+
+
+def schema(record, name):
+    documents = [json.loads(p.read_text()) for p in (ROOT / 'schemas').rglob('*.json')]
+    resources = [Resource.from_contents(d) for d in documents if '$id' in d]
+    registry = Registry().with_resources((r.id(), r) for r in resources)
+    doc = json.loads((ROOT / 'schemas' / (name + '.schema.json')).read_text())
+    Draft202012Validator(doc, registry=registry, format_checker=FormatChecker()).validate(record)
+
+
+def require(condition, reason):
+    if not condition:
+        raise ProofRejected(reason)
+
+
+def interval(record, now):
+    require(timestamp(record['issued_at']) <= now, 'future issuance')
+    require(timestamp(record['effective_from']) <= now < timestamp(record['effective_until']), 'record inactive')
+
+
+def admit(action, authority, approval, decision, anchors, status_source, database, *, now, fail=False):
+    """Admission uses a fresh simulated authoritative status lookup inside transaction.
+
+    Trust, time and source callback are operator inputs. Database is a dedicated
+    sandbox ledger; this does not coordinate any external purchasing system.
+    """
+    require(set(action) == {'transaction', 'task', 'agent', 'principal', 'counterparty', 'action', 'resource', 'amount', 'currency', 'policy'}, 'unsupported action shape')
+    require(type(action['amount']) is int and action['amount'] > 0, 'invalid amount')
+    canonical(action)
+    allowed_authority = set(json.loads((ROOT/'examples/valid/authority-envelope.json').read_text()))
+    require(set(authority) == allowed_authority, 'unsupported authority extension or parent chain')
+    require(authority['issuer'] == action['principal'], 'principal issuer mismatch')
+    schema(authority, 'authority-envelope')
+    schema(decision, 'decision-receipt')
+    interval(authority, now)
+    interval(decision, now)
+    verify(authority, anchors, purpose='delegation_issuance', subject={'principal': action['principal'], 'agent': action['agent']}, now=now)
+    verify(approval, anchors, purpose='governance_decision', subject=action['agent'], now=now)
+    verify(decision, anchors, purpose='receipt_signing', subject=action['agent'], now=now)
+    require(authority['status'] == 'active' and authority['delegation_mode'] == 'non_delegable', 'inactive or unsupported delegation')
+    # This deliberately narrow local policy supports no additional constraints.
+    require(authority['action_classes'] == [action['action']] and authority['resource_scope'] == [action['resource']], 'scope mismatch')
+    require(authority['purpose_scope'] == ['sandbox-procurement'] and authority['jurisdiction_scope'] == ['IN'], 'unsupported purpose/jurisdiction')
+    require(authority['required_approvals'] == [] and authority['prohibitions'] == [], 'unsupported authority conditions')
+    require(set(authority['limits']) == {'currency', 'per_transaction'}, 'unsupported limits')
+    require(authority['limits']['currency'] == action['currency'] and action['amount'] <= authority['limits']['per_transaction'], 'limit exceeded')
+    require(approval['request_digest'] == digest(action) and approval['policy'] == action['policy'], 'approval mismatch')
+    require(decision['decision'] == 'allow' and not decision.get('conditions') and 'evidence_scope' not in decision, 'non-admissible decision')
+    require(decision['request_digest'] == digest(action) and decision['evaluated_authority_records'] == [authority['record_id']], 'decision binding mismatch')
+    require(decision['evaluated_policy_version'] == action['policy'] and decision['evaluator_identity'] == decision['issuer'], 'policy/evaluator mismatch')
+    require(timestamp(decision['evaluation_time']) <= now < timestamp(decision['evaluation_time']) + decision['validity_duration_seconds'], 'decision expired')
+    require(decision['authority_digest'] == digest(authority) and decision['approval_digest'] == digest(approval), 'context mismatch')
+    with sqlite3.connect(database, timeout=10) as db:
+        db.execute('CREATE TABLE IF NOT EXISTS effects (transaction_id TEXT PRIMARY KEY, action BLOB NOT NULL)')
+        db.execute('BEGIN IMMEDIATE')
+        status = status_source()
+        verify(status, anchors, purpose='security_suspension', subject=authority['record_id'], now=now)
+        require(type(status['observed_at']) is int and 0 <= now-status['observed_at'] <= 120, 'status unavailable/stale/future')
+        require(status['state'] == 'active', 'current authority revoked or unknown')
+        require(status['authority_digest'] == digest(authority), 'authority changed')
+        require(decision['evaluated_status_records'] == [status['record_id']] and decision['status_digest'] == digest(status), 'status context changed')
+        existing = db.execute('SELECT action FROM effects WHERE transaction_id=?', (action['transaction'],)).fetchone()
+        if existing:
+            require(existing[0] == canonical(action), 'idempotency conflict')
+            return {'result': 'retry', 'effect_digest': digest(action)}
+        db.execute('INSERT INTO effects VALUES (?, ?)', (action['transaction'], canonical(action)))
+        if fail:
+            raise RuntimeError('injected executor failure; transaction rolled back')
+    return {'result': 'committed', 'effect_digest': digest(action)}
+
+
+def observe(database, transaction):
+    with sqlite3.connect(database) as db:
+        row = db.execute('SELECT action FROM effects WHERE transaction_id=?', (transaction,)).fetchone()
+    return None if row is None else json.loads(row[0])

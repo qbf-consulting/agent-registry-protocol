@@ -1,0 +1,44 @@
+---
+layout: default
+title: "Verifiable commitment sandbox"
+nav_exclude: true
+---
+
+# Verifiable commitment sandbox
+
+Informative implementation increment for [#114](https://github.com/qbf-consulting/agent-registry-protocol/issues/114). This exercise establishes local proof verification and a controlled ledger effect. It does not complete #114 or establish institutional authority, independent adoption, production assurance, privacy/retention enforcement or bilateral commitment.
+
+## Reproduce
+
+From a clean checkout with Python 3.12 and Node 22:
+
+```sh
+python3 -m pip install -r scripts/requirements.txt
+python3 -m pytest -q tests/test_commitment_proofs.py tests/test_commitment_gate.py
+python3 scripts/run_verifiable_commitment.py --output /tmp/arpa-commitment-run
+node scripts/verify_commitment_pack.mjs /tmp/arpa-commitment-run /tmp/arpa-commitment-run/trust.json
+```
+
+Choose a new output directory for every run. The command refuses an existing directory. Random disposable Ed25519 keys are created in memory. No private keys are exported. Public keys are test material only. Before independent verification an operator must establish and supply their own permitted trust configuration. Copying `trust.json` verifies internal consistency of a generated sandbox, not authenticity of its issuer. The JavaScript consumer shares no Python proof implementation but has the same authoring context; this is cross-language checking, not independent review.
+
+The pack contains canonical action, authority envelope, informative approval and signed status assertion, canonical decision/execution receipts, exported actual effect, public trust material and a manifest. The manifest identifies the source revision and whether the working tree was dirty. SHA-256 values establish copy identity only. The SQLite ledger is retained for inspection. `effect.json` is exported from an observed ledger row, not from an `executed: true` flag. The Node consumer verifies the exported effect binding; it does not itself inspect SQLite. Authority and decision records are validated against the repository schemas before admission, and the execution receipt against its canonical schema before export.
+
+## Local proof byte contract
+
+`ARPA-Sandbox-Ed25519-v1` is a test-only suite, not a controlled registry addition. Its signature input is the UTF-8 bytes `ARPA-SANDBOX-PROOF-v1` followed by a zero byte and canonical JSON of the complete record with only `proof.value` removed. Proof metadata is therefore authenticated. Canonical JSON here uses sorted ASCII property names, compact separators, ASCII strings, arrays in their original order, booleans, null and integers in the interoperable range ±9007199254740991. Floats, non-ASCII strings and duplicate object members are unsupported. This is a constrained domain, not a full RFC 8785 implementation. Public keys are raw 32-byte Ed25519 keys encoded as base64; signatures are raw 64-byte values encoded as base64. Proof creation and expiry are UTC timestamps. Validity intervals are half-open.
+
+Verifier-owned anchors bind key, issuer, exact subject, purpose, key interval and revocation. Record-supplied keys are never trust anchors. Signature validity is checked separately from local competence, authority scope, exact approval, current status and decision context. The status assertion and approval are informative sandbox artifacts rather than new ARPA record families. Additional decision digest fields are informative fixture extensions. No existing HTTP contract or external profile v1.0 semantics changes.
+
+## Effect and replay boundary
+
+The bounded policy supports a non-delegable grant, one action/resource, INR per-transaction limit, fixed sandbox purpose and jurisdiction, and a mandatory exact-action approval. Unsupported authority fields, parent chains, conditions, prohibitions and limits are rejected. This restriction deliberately avoids claiming a general policy interpreter.
+
+Admission rechecks a simulated authoritative local status source inside a SQLite `BEGIN IMMEDIATE` transaction. This does not solve distributed revocation races or remote status propagation. A unique transaction key and canonical action bytes prevent duplicate writes. Identical retries are allowed only after current evidence revalidation. Changed action/task/policy must pass all bindings and cannot overwrite an existing transaction. Injected executor failure rolls back the write. Receipt signing/export occurs after ledger commit; crash-safe receipt delivery and recovery are not established.
+
+## Evidence and outstanding gates
+
+Tests exercise valid signatures and byte roundtrip; protected metadata; wrong issuer/subject/purpose; revoked or expired keys; proof expiry before/at/after; substituted amount/task/policy; revocation after decision; stale/future status; narrowed grant; unsupported conditions; absent/forged proofs; concurrent duplicate submission; and rollback. Each refusal test checks no ledger effect where a ledger exists.
+
+Outstanding readiness work remains: audit/disclosure and retention enforcement; a standalone execution-evidence verifier against independently observed ledger state with output substitution controls; fuller malformed/critical-extension and alternate consumer tests; generated per-case reports and final CI evidence inspection; clean-checkout adoption verification; bilateral ceremony assessment and TSMM/TIS reconciliation. The original #114 criteria remain open pending their actual evidence, including independent operator participation and real issuer competence. This increment makes no Candidate amendment, IETF revision or release decision beyond retaining current published semantics.
+
+AI assistance was used for implementation, tests and documentation. Self-review is not independent acceptance.
