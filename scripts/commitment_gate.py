@@ -91,6 +91,10 @@ def observe(database, transaction):
 
 def verify_execution(receipt, action, decision, anchors, database, *, now):
     """Verify signed execution evidence against the actual ledger, not exported claims."""
+    schema(decision, 'decision-receipt')
+    verify(decision, anchors, purpose='receipt_signing', subject=action['agent'], now=now)
+    require(decision['request_digest'] == digest(action) and decision['decision'] == 'allow' and not decision.get('conditions') and 'evidence_scope' not in decision, 'execution decision not admissible')
+    interval(receipt, now)
     schema(receipt, 'execution-receipt')
     verify(receipt, anchors, purpose='receipt_signing', subject=action['agent'], now=now)
     require(receipt['issuer'] == receipt['runtime_id'], 'runtime identity mismatch')
