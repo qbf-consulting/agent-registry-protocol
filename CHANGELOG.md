@@ -8,6 +8,11 @@ nav_exclude: true
 
 ## Unreleased
 
+### Proof-bearing commitment sandbox increment
+
+Adds a test-only Ed25519 verifier, local authority admission gate, transactional SQLite effect exercise and exported evidence with a separate Node proof consumer under #114. This is a partial sandbox implementation; independent assurance, disclosure/retention, full execution-evidence verification and portfolio reconciliation remain outstanding. Existing protocol/API contracts and external profile v1.0 are unchanged.
+
+
 - Correct the Python reference historical endpoint to return indeterminate reconstruction and unavailable integrity when its local store cannot substantiate history completeness or verification. Explicit recording-time cutoff requests are rejected. Clients must not rely on prior complete/verified claims. Tracks #130; no Candidate contract change.
 
 - Add opt-in `POST /authority/evaluate/v1` to both reference services for schema-validated, unsigned authority evaluation evidence. Keep the legacy vector endpoint and its digest subject. The proposed Candidate amendment permits empty evaluated-authority lists for non-affirmative outcomes when no record was evaluated. A nested receipt, when supplied, must now validate against its record schema.

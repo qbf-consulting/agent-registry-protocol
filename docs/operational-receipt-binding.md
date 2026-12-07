@@ -22,3 +22,7 @@ sequenceDiagram
 ```
 
 Run `python3 scripts/validate_operational_receipt_binding.py`. Negative fixtures include decision-reference mismatch, identity mismatch, success with denied authority, and operational evidence claiming authority. **A structurally consistent receipt is not proof of a valid signature, current authorization, authoritative policy, or actual execution.** The broader #100 execution-receipt assurance checkbox must remain unchecked until those external boundaries are tested.
+
+## Proof-bearing sandbox increment
+
+The [verifiable commitment sandbox](verifiable-commitment.md) adds local proof checks and a transactional ledger exercise under #114. Its documented evidence limits and remaining readiness gates apply.
