@@ -114,3 +114,16 @@ corpus case is demonstrated by this increment.
 
 AI assistance was used. No release or normative change is authorized by these
 local observations.
+
+### Canonical identifier write-path correction
+
+Both reference implementations previously permitted generic record writes to
+replace an issued core's canonical identifier; subsequent resolution lost the
+original and accepted the substitute. Both write paths now enforce one-time
+core registration and prevent non-core overwrite of an issued core ID. The
+HTTP loopback harness tests rejected reassignment, duplicate issuance,
+record-type substitution, mismatched identity, preservation of resolution and
+positive first registration. This is a bounded R18 correction, not proof of
+controller transfer, normalization, authenticated registration or distributed
+uniqueness. Existing core updates still require a separately authorized
+lifecycle mechanism.

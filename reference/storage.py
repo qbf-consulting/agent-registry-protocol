@@ -3,6 +3,10 @@ import json, sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+class CoreRecordConflict(Exception):
+    """The reference store must not replace an issued canonical agent core."""
+
+
 class Store:
     def __init__(self, path: str = ':memory:'):
         self.db=sqlite3.connect(path, check_same_thread=False)
@@ -15,8 +19,22 @@ class Store:
     def put_record(self, record):
         subject=record.get('agent_id') or record.get('subject')
         if isinstance(subject,dict): subject=json.dumps(subject,sort_keys=True)
-        self.db.execute('INSERT OR REPLACE INTO records VALUES(?,?,?,?,?)',(record['record_id'],record['record_type'],subject,record['issued_at'],json.dumps(record,sort_keys=True)))
+        values=(record['record_id'],record['record_type'],subject,record['issued_at'],json.dumps(record,sort_keys=True))
+        # One SQL statement makes the same-subject/core-ID exclusion atomic
+        # across SQLite writers; other non-core record update behavior is unchanged.
+        if record['record_type']=='agent_core':
+            result=self.db.execute("""INSERT INTO records
+                SELECT ?,?,?,?,? WHERE NOT EXISTS
+                (SELECT 1 FROM records WHERE record_type='agent_core' AND subject=?)
+                ON CONFLICT(record_id) DO NOTHING""", (*values,subject))
+        else:
+            result=self.db.execute("""INSERT INTO records VALUES(?,?,?,?,?)
+                ON CONFLICT(record_id) DO UPDATE SET record_type=excluded.record_type,
+                subject=excluded.subject, issued_at=excluded.issued_at, body=excluded.body
+                WHERE records.record_type<>'agent_core'""", values)
         self.db.commit()
+        if result.rowcount==0:
+            raise CoreRecordConflict('issued canonical identifier or record ID cannot be replaced')
     def all_records(self):
         rows=self.db.execute('SELECT body FROM records ORDER BY issued_at, record_id').fetchall()
         return [json.loads(r[0]) for r in rows]

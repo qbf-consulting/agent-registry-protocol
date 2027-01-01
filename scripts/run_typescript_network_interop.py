@@ -48,6 +48,37 @@ def main():
         py_list=request(py,'/agents')[1]; ts_list=request(ts,'/agents')[1]
         checks.append({'name':'a2a-discovery-non-authority','passed':bool(py_list['items'] and ts_list['items']) and py_list['items'][0]['authority_implication'] is False and ts_list['items'][0]['authority_implication'] is False})
         checks.append({'name':'canonical-resolution-over-http','passed':request(py,'/agents/'+urllib.parse.quote(core['agent_id'],safe=''))[1]['agent']['record_id']==request(ts,'/agents/'+urllib.parse.quote(core['agent_id'],safe=''))[1]['agent']['record_id']})
+        # Actual write and read routes: a rejected mutation must leave the issued core intact.
+        for runtime,base in (('python',py),('typescript',ts)):
+            aid='agentreg:boundary:issued'; other='agentreg:boundary:other'
+            issued=dict(core,record_id='boundary-core',agent_id=aid,subject=aid)
+            def post(path,record):
+                return request(base,path,'POST',json.dumps(record).encode())
+            first=post('/agents',issued)[0]
+            outcomes=[]
+            for path,record,expected in (
+                ('/records',dict(issued,agent_id=other,subject=other),409),
+                ('/records',dict(issued,record_id='boundary-duplicate'),409),
+                ('/records',dict(issued,record_type='status'),409),
+                ('/agents',dict(issued,agent_id=other,subject=other),409),
+                ('/agents',issued,409),
+                ('/records',dict(issued,record_id='boundary-mismatch',subject=other),422),
+                ('/agents',dict(issued,record_id='boundary-noncore',record_type='status'),422),
+            ):
+                status,result=post(path,record)
+                outcomes.append({'path':path,'expected':expected,'status':status,
+                    'passed':status==expected and (expected!=409 or result.get('code')=='ARPA-STATE-TRANSITION-INVALID')})
+            original=request(base,'/agents/'+urllib.parse.quote(aid,safe=''),'GET',b'')
+            missing=request(base,'/agents/'+urllib.parse.quote(other,safe=''),'GET',b'')
+            fresh=dict(issued,record_id='boundary-fresh',agent_id=other,subject=other)
+            accepted=post('/records',fresh)[0]
+            resolved=request(base,'/agents/'+urllib.parse.quote(other,safe=''),'GET',b'')
+            preserved=original[0]==200 and original[1].get('agent')==issued
+            checks.append({'name':'core-non-reassignment-'+runtime,'outcomes':outcomes,
+                'original_preserved':preserved,'replacement_absent_before_valid_registration':missing[0]==404,
+                'fresh_registration_resolved':accepted==201 and resolved[0]==200 and resolved[1].get('agent')==fresh,
+                'passed':first==201 and all(o['passed'] for o in outcomes) and preserved and missing[0]==404
+                    and accepted==201 and resolved[0]==200 and resolved[1].get('agent')==fresh})
         vector=json.load(open(ROOT/'conformance/test-vectors/TV-B-01-allow-in-scope.json'))
         py_dec=request(py,'/authority/evaluate','POST',vector['input'])[1]
         ts_dec=request(ts,'/authority/evaluate','POST',vector['input'])[1]

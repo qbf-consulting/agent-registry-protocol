@@ -8,6 +8,8 @@ export interface StoredEvent {
   payload: Record<string, unknown>;
 }
 
+export class CoreRecordConflict extends Error {}
+
 export class MemoryStore {
   private records = new Map<string, Record<string, unknown>>();
   private eventsList: StoredEvent[] = [];
@@ -15,6 +17,11 @@ export class MemoryStore {
   putRecord(record: Record<string, unknown>): void {
     const id = record.record_id;
     if (typeof id !== "string") throw new Error("record_id is required");
+    const existing = this.records.get(id);
+    if (existing?.record_type === "agent_core" || (record.record_type === "agent_core" &&
+        (existing !== undefined || this.recordsForSubject(String(record.agent_id ?? record.subject)).some(r => r.record_type === "agent_core")))) {
+      throw new CoreRecordConflict("issued canonical identifier or record ID cannot be replaced");
+    }
     this.records.set(id, structuredClone(record));
   }
 

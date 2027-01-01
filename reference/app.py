@@ -1,9 +1,9 @@
 from __future__ import annotations
 import hashlib, json, os, uuid
 from datetime import datetime, timezone
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
-from .storage import Store
+from .storage import Store, CoreRecordConflict
 from .authority_contract import evaluate as evaluate_authority_contract
 from scripts.reference_evaluator import evaluate_authority
 
@@ -70,14 +70,25 @@ def list_agents(skill:str|None=None, capability:str|None=None, protocolVersion:s
 @app.post('/agents',status_code=201)
 def register_agent(record:dict):
     aid=record.get('agent_id') or record.get('subject')
-    if not isinstance(aid,str) or not aid.startswith('agentreg:'): raise HTTPException(422,'agent_id must use agentreg scheme')
-    existing=store.records_for_subject(aid)
-    if any(r.get('record_type')=='agent_core' for r in existing): return problem(409,'ARPA-STATE-TRANSITION-INVALID','Identifier already issued','Canonical identifiers are non-reassignable')
-    store.put_record(record); emit(aid,'agent.registered',{'record_id':record['record_id']}); return record
+    if (record.get('record_type')!='agent_core' or not isinstance(aid,str)
+            or not aid.startswith('agentreg:') or
+            any(record.get(k,aid)!=aid for k in ('agent_id','subject'))
+            or not isinstance(record.get('record_id'),str) or not record['record_id']):
+        return problem(422,'ARPA-ID-INVALID','Invalid agent core identifier')
+    try:
+        store.put_record(record)
+    except CoreRecordConflict:
+        return problem(409,'ARPA-STATE-TRANSITION-INVALID','Identifier already issued','Canonical identifiers and core record IDs are non-reassignable')
+    emit(aid,'agent.registered',{'record_id':record['record_id']}); return record
 
 @app.post('/records',status_code=201)
 def put_record(record:dict):
-    store.put_record(record)
+    if record.get('record_type')=='agent_core':
+        return register_agent(record)
+    try:
+        store.put_record(record)
+    except CoreRecordConflict:
+        return problem(409,'ARPA-STATE-TRANSITION-INVALID','Core record already issued')
     subject=record.get('agent_id') or record.get('subject')
     if record.get('record_type')=='identifier-alias': store.add_alias(record); emit(subject,'alias.added',{'alias':record['alias']})
     else: emit(subject if isinstance(subject,str) else record['record_id'],'agent.metadata.updated',{'record_id':record['record_id'],'record_type':record['record_type']})

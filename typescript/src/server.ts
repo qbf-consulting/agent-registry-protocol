@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { evaluateAuthorityContract, InvalidAuthorityInput } from "./authority-contract.js";
 import { evaluateAuthority } from "./authority.js";
 import { createA2APublicationProjection } from "./a2a.js";
-import { MemoryStore } from "./store.js";
+import { MemoryStore, CoreRecordConflict } from "./store.js";
 import type { AuthorityEvaluationInput } from "./types.js";
 
 const now = () => new Date().toISOString();
@@ -76,14 +76,17 @@ export function createArpaServer(options: ServerOptions = {}) {
         event_retention_seconds: 86400, status_max_age_seconds: 300
       });
 
-      if (req.method === "POST" && url.pathname === "/agents") {
-        const record = await body(); const aid = record.agent_id ?? record.subject;
-        if (typeof aid !== "string" || !aid.startsWith("agentreg:")) return problem(422, "ARPA-ID-INVALID", "Invalid agent identifier");
-        if (store.recordsForSubject(aid).some((r) => r.record_type === "agent_core")) return problem(409, "ARPA-STATE-TRANSITION-INVALID", "Identifier already issued");
-        store.putRecord(record); emit(aid, "agent.registered", { record_id: record.record_id }); return send(201, record);
-      }
-      if (req.method === "POST" && url.pathname === "/records") {
-        const record = await body(); store.putRecord(record);
+      if (req.method === "POST" && (url.pathname === "/agents" || url.pathname === "/records")) {
+        const record = await body();
+        if (url.pathname === "/agents" || record.record_type === "agent_core") {
+          const aid = record.agent_id ?? record.subject;
+          if (record.record_type !== "agent_core" || typeof aid !== "string" || !aid.startsWith("agentreg:") ||
+              ("agent_id" in record && record.agent_id !== aid) || ("subject" in record && record.subject !== aid) ||
+              typeof record.record_id !== "string" || !record.record_id)
+            return problem(422, "ARPA-ID-INVALID", "Invalid agent core identifier");
+          store.putRecord(record); emit(aid, "agent.registered", { record_id: record.record_id }); return send(201, record);
+        }
+        store.putRecord(record);
         const subject = record.agent_id ?? record.subject ?? record.record_id;
         emit(typeof subject === "string" ? subject : JSON.stringify(subject), "agent.metadata.updated", { record_id: record.record_id, record_type: record.record_type });
         return send(201, record);
@@ -130,6 +133,9 @@ export function createArpaServer(options: ServerOptions = {}) {
       if (req.method === "GET" && url.pathname === "/events") return send(200, { events: store.events(undefined, Number(url.searchParams.get("after") ?? 0)), after: Number(url.searchParams.get("after") ?? 0) });
       return problem(404, "ARPA-ID-NOT-FOUND", "Endpoint not found");
     } catch (error) {
+      if (error instanceof CoreRecordConflict) {
+        return problem(409, "ARPA-STATE-TRANSITION-INVALID", "Identifier already issued");
+      }
       if (error instanceof InvalidAuthorityInput) {
         return problem(422, "ARPA-SCHEMA-INVALID", "Invalid reference authority input");
       }
