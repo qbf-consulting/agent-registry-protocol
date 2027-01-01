@@ -146,3 +146,126 @@ def test_unavailable_status_cannot_commit(tmp_path):
     a,g,p,s,d,t,sign,db,call=setup(tmp_path)
     with pytest.raises(ProofRejected): admit(a,g,p,d,t,lambda:None,db,now=NOW)
     assert observe(db,a['transaction']) is None
+
+
+def update_status(status, decision, sign, *, observed, state="active"):
+    from commitment_gate import digest
+    fresh = copy.deepcopy(status)
+    fresh.update(observed_at=observed, state=state)
+    sign(fresh, 'sandbox:status', 'security_suspension')
+    bound = copy.deepcopy(decision)
+    bound['status_digest'] = digest(fresh)
+    sign(bound, 'sandbox:evaluator', 'receipt_signing')
+    return fresh, bound
+
+
+def test_observed_revocation_survives_refusal_and_replay(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    revoked, _ = update_status(s, d, sign, observed=NOW+1, state="revoked")
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        admit(a,g,p,d,t,lambda:revoked,db,now=NOW+1)
+    assert observe(db,a['transaction']) is None
+    # Reopen SQLite on every attempt; the old active proof remains fresh.
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        call(now=NOW+1)
+    later, bound = update_status(s,d,sign,observed=NOW+2)
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        admit(a,g,p,bound,t,lambda:later,db,now=NOW+2)
+    assert observe(db,a['transaction']) is None
+
+
+def test_newer_observation_persists_on_decision_mismatch(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    fresh,bound = update_status(s,d,sign,observed=NOW+1)
+    with pytest.raises(ProofRejected, match="status context changed"):
+        admit(a,g,p,d,t,lambda:fresh,db,now=NOW+1)
+    with pytest.raises(ProofRejected, match="status observation rollback"):
+        call(now=NOW+1)
+    assert observe(db,a['transaction']) is None
+    assert admit(a,g,p,bound,t,lambda:fresh,db,now=NOW+1)['result']=='committed'
+
+
+def test_same_observation_time_conflicting_competent_state_latches(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    assert call()['result']=='committed'
+    revoked,_ = update_status(s,d,sign,observed=NOW,state='revoked')
+    with pytest.raises(ProofRejected, match="conflicting competent"):
+        admit(a,g,p,d,t,lambda:revoked,db,now=NOW)
+    with pytest.raises(ProofRejected, match="conflict retained"):
+        call()
+    assert observe(db,a['transaction'])==a
+
+
+def test_forged_revocation_does_not_poison_checkpoint(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    revoked,_ = update_status(s,d,sign,observed=NOW+1,state='revoked')
+    revoked['proof']['value']='AAAA'
+    with pytest.raises(ProofRejected):
+        admit(a,g,p,d,t,lambda:revoked,db,now=NOW+1)
+    assert call(now=NOW+1)['result']=='committed'
+
+
+def test_effect_rollback_preserves_verified_observation(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    fresh,bound = update_status(s,d,sign,observed=NOW+1)
+    with pytest.raises(RuntimeError, match="injected executor failure"):
+        admit(a,g,p,bound,t,lambda:fresh,db,now=NOW+1,fail=True)
+    assert observe(db,a['transaction']) is None
+    with pytest.raises(ProofRejected, match="status observation rollback"):
+        call(now=NOW+1)
+    assert admit(a,g,p,bound,t,lambda:fresh,db,now=NOW+1)['result']=='committed'
+
+
+def test_legacy_populated_ledger_preserves_history_but_refuses_admission(tmp_path):
+    import sqlite3
+    from commitment_proofs import canonical
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    with sqlite3.connect(db) as conn:
+        conn.execute('CREATE TABLE effects (transaction_id TEXT PRIMARY KEY, action BLOB NOT NULL)')
+        conn.execute('INSERT INTO effects VALUES (?, ?)', (a['transaction'], canonical(a)))
+    with pytest.raises(ProofRejected, match="legacy ledger lacks status checkpoints"):
+        call()
+    assert observe(db,a['transaction'])==a
+
+
+def test_revocation_survives_local_status_key_replacement(tmp_path):
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    revoked,_ = update_status(s,d,sign,observed=NOW+1,state='revoked')
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        admit(a,g,p,d,t,lambda:revoked,db,now=NOW+1)
+    # Configure a replacement status key through the existing trust-anchor
+    # boundary; there is no registry controller-transfer protocol here.
+    *_, replacement_anchors, replace_sign = fixture()
+    fresh = copy.deepcopy(s)
+    fresh['observed_at'] = NOW+2
+    replace_sign(fresh, 'sandbox:status', 'security_suspension')
+    t.update({fresh['proof']['verification_method']: replacement_anchors[fresh['proof']['verification_method']]})
+    from commitment_gate import digest
+    bound = copy.deepcopy(d)
+    bound['status_digest'] = digest(fresh)
+    sign(bound,'sandbox:evaluator','receipt_signing')
+    with pytest.raises(ProofRejected, match="invalid or unavailable proof"):
+        call(now=NOW+2)
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        admit(a,g,p,bound,t,lambda:fresh,db,now=NOW+2)
+    assert observe(db,a['transaction']) is None
+
+
+def test_same_authority_id_new_signed_bytes_not_a_re_registration(tmp_path):
+    from commitment_gate import digest
+    a,g,p,s,d,t,sign,db,call = setup(tmp_path)
+    assert call()['result']=='committed'
+    changed = copy.deepcopy(g)
+    changed['limits']['per_transaction'] = 95000
+    sign(changed, 'sandbox:buyer', 'delegation_issuance')
+    fresh = copy.deepcopy(s)
+    fresh.update(observed_at=NOW+1, authority_digest=digest(changed))
+    sign(fresh, 'sandbox:status', 'security_suspension')
+    bound = copy.deepcopy(d)
+    bound.update(authority_digest=digest(changed), status_digest=digest(fresh))
+    sign(bound, 'sandbox:evaluator', 'receipt_signing')
+    with pytest.raises(ProofRejected, match="authority identifier reuse"):
+        admit(a,changed,p,bound,t,lambda:fresh,db,now=NOW+1)
+    with pytest.raises(ProofRejected, match="conflict retained"):
+        call(now=NOW+1)
+    assert observe(db,a['transaction'])==a

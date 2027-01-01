@@ -73,20 +73,61 @@ def admit(action, authority, approval, decision, anchors, status_source, databas
     with sqlite3.connect(database, timeout=10) as db:
         db.execute('CREATE TABLE IF NOT EXISTS effects (transaction_id TEXT PRIMARY KEY, action BLOB NOT NULL)')
         db.execute('BEGIN IMMEDIATE')
+        # A populated pre-checkpoint ledger cannot establish what status it has
+        # already observed. Retain read access, but do not silently migrate it.
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='status_checkpoints'").fetchone():
+            require(not db.execute('SELECT 1 FROM effects LIMIT 1').fetchone(), 'legacy ledger lacks status checkpoints')
+            db.execute("""CREATE TABLE status_checkpoints (
+                issuer TEXT NOT NULL, authority_id TEXT NOT NULL,
+                authority_digest TEXT NOT NULL, observed_at INTEGER NOT NULL,
+                state TEXT NOT NULL, blocked INTEGER NOT NULL,
+                PRIMARY KEY (issuer, authority_id))""")
         status = status_source()
         require(isinstance(status, dict) and set(status) == {'record_id', 'subject', 'observed_at', 'state', 'authority_digest', 'issuer', 'proof'}, 'status unavailable or unsupported')
         verify(status, anchors, purpose='security_suspension', subject=authority['record_id'], now=now)
         require(type(status['observed_at']) is int and 0 <= now-status['observed_at'] <= 120, 'status unavailable/stale/future')
-        require(status['state'] == 'active', 'current authority revoked or unknown')
         require(status['authority_digest'] == digest(authority), 'authority changed')
-        require(decision['evaluated_status_records'] == [status['record_id']] and decision['status_digest'] == digest(status), 'status context changed')
-        existing = db.execute('SELECT action FROM effects WHERE transaction_id=?', (action['transaction'],)).fetchone()
-        if existing:
-            require(existing[0] == canonical(action), 'idempotency conflict')
-            return {'result': 'retry', 'effect_digest': digest(action)}
-        db.execute('INSERT INTO effects VALUES (?, ?)', (action['transaction'], canonical(action)))
-        if fail:
-            raise RuntimeError('injected executor failure; transaction rolled back')
+        # The trusted local callback supplies observations, not a globally
+        # authoritative revision. Admit no rollback over observed history.
+        key = (authority['issuer'], authority['record_id'])
+        checkpoint = db.execute('SELECT authority_digest, observed_at, state, blocked FROM status_checkpoints WHERE issuer=? AND authority_id=?', key).fetchone()
+        require(status['state'] in ('active', 'revoked'), 'current authority revoked or unknown')
+        observed = status['observed_at']
+        state = status['state']
+        if checkpoint:
+            old_digest, old_time, old_state, blocked = checkpoint
+            if old_digest != status['authority_digest'] or (observed == old_time and state != old_state):
+                db.execute('UPDATE status_checkpoints SET blocked=1 WHERE issuer=? AND authority_id=?', key)
+                db.commit()
+                raise ProofRejected('conflicting competent status or authority identifier reuse')
+            require(not blocked, 'current authority revoked or conflict retained')
+            require(observed >= old_time, 'status observation rollback')
+        db.execute('INSERT OR REPLACE INTO status_checkpoints VALUES (?, ?, ?, ?, ?, ?)',
+                   (*key, status['authority_digest'], observed, state, int(state == 'revoked')))
+        # Persist verified observations even when this action is refused or
+        # the effect rolls back. Otherwise a denial can erase the very
+        # revocation/checkpoint that should prevent a later attempt.
+        try:
+            require(state == 'active', 'current authority revoked or unknown')
+            require(decision['evaluated_status_records'] == [status['record_id']] and decision['status_digest'] == digest(status), 'status context changed')
+            existing = db.execute('SELECT action FROM effects WHERE transaction_id=?', (action['transaction'],)).fetchone()
+            if existing:
+                require(existing[0] == canonical(action), 'idempotency conflict')
+                return {'result': 'retry', 'effect_digest': digest(action)}
+        except ProofRejected:
+            db.commit()
+            raise
+        db.execute('SAVEPOINT effect')
+        try:
+            db.execute('INSERT INTO effects VALUES (?, ?)', (action['transaction'], canonical(action)))
+            if fail:
+                raise RuntimeError('injected executor failure; transaction rolled back')
+        except Exception:
+            db.execute('ROLLBACK TO effect')
+            db.execute('RELEASE effect')
+            db.commit()
+            raise
+        db.execute('RELEASE effect')
     return {'result': 'committed', 'effect_digest': digest(action)}
 
 

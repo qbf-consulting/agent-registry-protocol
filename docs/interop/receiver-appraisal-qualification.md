@@ -40,7 +40,7 @@ or cache recovery exercise. The example validator now enforces declared formats
 and the versioned Python evaluation/admission paths require active format
 handlers. This is a partial #137 R10 correction, not cross-runtime format parity.
 
-### Freshness adversarial probe
+### Historical freshness adversarial probe (PR #139 baseline)
 
 With the existing signed sandbox fixture, clone the active status, create a
 competently signed revoked status observed at NOW+1, and call `admit` with the
@@ -48,7 +48,7 @@ revoked callback: refusal, no effect. Repeat with the older, still-fresh signed
 active callback at NOW+1: **committed**, ledger effect observed. Call again with
 the revoked callback: refusal, prior ledger effect preserved.
 
-Reproduction from the repository root (no network or real authority involved):
+Reproduction at the PR #139 baseline (no network or real authority involved; after the local checkpoint correction below, the older active attempt is refused):
 
 ```python
 import copy, pathlib, sys, tempfile
@@ -78,8 +78,13 @@ freshness window and valid signature do not establish a latest competent
 observation or persistent anti-rollback. Do not model this probe as a passing
 revocation-convergence test. A remote source/checkpoint, conflict policy and
 anti-rollback/persistence evidence are required before a current-permission
-claim. No new production mechanism is prescribed here. This residual belongs
-to #138 WP2, #137 R14/R16 and #113, with operational proof under #114.
+claim. This residual belongs to #138 WP2, #137 R14/R16 and #113, with operational proof under #114.
+
+### Local checkpoint correction
+
+The bounded sandbox now retains verified status observations in the same SQLite ledger even if an attempted action is refused or the effect rolls back. A recorded revoked status blocks later active replay, including a later signed active assertion and a configured replacement status key. Same-time contradictory competent states and reuse of a grant identifier with changed signed bytes latch a local refusal. A later valid active observation can support an independently rebound decision only when there is no retained revocation/conflict. A populated pre-checkpoint ledger refuses new admissions but preserves reads. The tests in `tests/test_commitment_gate.py` exercise these boundaries; the receiver test also checks an older active retry after prior effect and revocation.
+
+This does not prove rollback prevention by an external source, completeness, latest competent state before the first observation, anti-tamper or distributed restart, nor support lifecycle restoration, controller transfer or legitimate re-registration. The checkpoint compares signed observation times, not a source recording cutoff. No Candidate, wire or release change.
 
 ## Portable boundary (partial WP3)
 
