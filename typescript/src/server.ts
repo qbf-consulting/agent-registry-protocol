@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { evaluateAuthorityContract, InvalidAuthorityInput } from "./authority-contract.js";
 import { evaluateAuthority } from "./authority.js";
 import { createA2APublicationProjection } from "./a2a.js";
-import { MemoryStore } from "./store.js";
+import { MemoryStore, CoreRecordConflict } from "./store.js";
 import type { AuthorityEvaluationInput } from "./types.js";
 
 const now = () => new Date().toISOString();
@@ -76,14 +76,17 @@ export function createArpaServer(options: ServerOptions = {}) {
         event_retention_seconds: 86400, status_max_age_seconds: 300
       });
 
-      if (req.method === "POST" && url.pathname === "/agents") {
-        const record = await body(); const aid = record.agent_id ?? record.subject;
-        if (typeof aid !== "string" || !aid.startsWith("agentreg:")) return problem(422, "ARPA-ID-INVALID", "Invalid agent identifier");
-        if (store.recordsForSubject(aid).some((r) => r.record_type === "agent_core")) return problem(409, "ARPA-STATE-TRANSITION-INVALID", "Identifier already issued");
-        store.putRecord(record); emit(aid, "agent.registered", { record_id: record.record_id }); return send(201, record);
-      }
-      if (req.method === "POST" && url.pathname === "/records") {
-        const record = await body(); store.putRecord(record);
+      if (req.method === "POST" && (url.pathname === "/agents" || url.pathname === "/records")) {
+        const record = await body();
+        if (url.pathname === "/agents" || record.record_type === "agent_core") {
+          const aid = record.agent_id ?? record.subject;
+          if (record.record_type !== "agent_core" || typeof aid !== "string" || !aid.startsWith("agentreg:") ||
+              ("agent_id" in record && record.agent_id !== aid) || ("subject" in record && record.subject !== aid) ||
+              typeof record.record_id !== "string" || !record.record_id)
+            return problem(422, "ARPA-ID-INVALID", "Invalid agent core identifier");
+          store.putRecord(record); emit(aid, "agent.registered", { record_id: record.record_id }); return send(201, record);
+        }
+        store.putRecord(record);
         const subject = record.agent_id ?? record.subject ?? record.record_id;
         emit(typeof subject === "string" ? subject : JSON.stringify(subject), "agent.metadata.updated", { record_id: record.record_id, record_type: record.record_type });
         return send(201, record);
@@ -108,6 +111,9 @@ export function createArpaServer(options: ServerOptions = {}) {
       const histMatch = /^\/agents\/(.+)\/historical-resolution$/.exec(url.pathname);
       if (req.method === "GET" && histMatch) {
         const aid = decodeURIComponent(histMatch[1]!); const at = url.searchParams.get("at");
+        if (url.searchParams.has("evidence_as_of") || url.searchParams.has("history_complete_through"))
+          return problem(422, "ARPA-HISTORICAL-CUTOFF-UNSUPPORTED", "Historical evidence cutoff unsupported",
+            "This reference service cannot select or attest history by recording-time cutoff");
         if (!at) return problem(422, "ARPA-HISTORICAL-TIME-REQUIRED", "Historical resolution requires at");
         const historical = store.recordsForSubject(aid, at); const current = store.recordsForSubject(aid);
         const hs = historical.filter((r) => r.record_type === "status").at(-1); const cs = current.filter((r) => r.record_type === "status").at(-1);
@@ -115,9 +121,10 @@ export function createArpaServer(options: ServerOptions = {}) {
         if (!cs) return problem(409, "ARPA-AUTHORITY-INDETERMINATE", "Current status unavailable");
         const checkpoint = store.events(aid).at(-1)?.sequence ?? 0;
         return send(200, { subject: aid, requested_time: at, evaluation_time: now(), state_at_requested_time: hs, current_state: cs,
-          reconstruction_status: "authoritative_complete", selected_records: historical.map((r) => ({ record_id: r.record_id ?? "unknown", version: String(r.schema_version ?? "1"), effective_from: r.effective_from ?? r.issued_at, effective_until: r.effective_until ?? null, digest: digest(r) })),
-          event_checkpoint: `event:${checkpoint}`, later_material_events: [], historical_effect: "none", retention: { evidence_available: true, status: "available", boundary: null },
-          evidence: { references: [`event:${checkpoint}`], integrity_status: "verified", lineage_mechanism: "typescript-memory-event-sequence" }, warnings: [] });
+          reconstruction_status: "indeterminate", selected_records: historical.map((r) => ({ record_id: r.record_id ?? "unknown", version: String(r.schema_version ?? "1"), effective_from: r.effective_from ?? r.issued_at, effective_until: r.effective_until ?? null, digest: digest(r) })),
+          event_checkpoint: `event:${checkpoint}`, later_material_events: [], historical_effect: "indeterminate", retention: { evidence_available: true, status: "indeterminate", boundary: null },
+          evidence: { references: checkpoint ? [`event:${checkpoint}`] : [], integrity_status: "not_available", lineage_mechanism: null },
+          warnings: ["History completeness, event coverage, integrity and retrospective effects are not verified; selected records are provisional."] });
       }
       if (req.method === "POST" && url.pathname === "/authority/evaluate/v1") {
         return send(200, evaluateAuthorityContract(await rawBody(), now()));
@@ -130,6 +137,9 @@ export function createArpaServer(options: ServerOptions = {}) {
       if (req.method === "GET" && url.pathname === "/events") return send(200, { events: store.events(undefined, Number(url.searchParams.get("after") ?? 0)), after: Number(url.searchParams.get("after") ?? 0) });
       return problem(404, "ARPA-ID-NOT-FOUND", "Endpoint not found");
     } catch (error) {
+      if (error instanceof CoreRecordConflict) {
+        return problem(409, "ARPA-STATE-TRANSITION-INVALID", "Identifier already issued");
+      }
       if (error instanceof InvalidAuthorityInput) {
         return problem(422, "ARPA-SCHEMA-INVALID", "Invalid reference authority input");
       }
