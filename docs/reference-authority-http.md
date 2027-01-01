@@ -29,6 +29,8 @@ records and status restrictions are outside this evaluation policy. These
 inputs cannot yield an affirmative result where the corresponding checks
 are reached. The service does not verify approvals or fulfil conditions.
 
+The Python versioned route requires active URI, URI-reference and date-time format checks. Install the declared requirements (including JSON Schema format extras); malformed format values now fail rather than being silently accepted. This is a partial validation tightening, not a change to the receipt or evidence model.
+
 ## Encoding and evidence
 
 Send canonical UTF-8 JSON without a BOM or whitespace outside strings.

@@ -34,7 +34,7 @@ import pathlib
 import sys
 
 try:
-    from jsonschema import Draft202012Validator
+    from jsonschema import Draft202012Validator, FormatChecker
     from referencing import Registry, Resource
 except ImportError as exc:  # pragma: no cover
     sys.stderr.write(
@@ -69,7 +69,10 @@ def load_schema(name: str) -> dict:
 
 def validate_one(name: str, instance_path: pathlib.Path, registry: Registry) -> list[str]:
     schema = load_schema(name)
-    validator = Draft202012Validator(schema, registry=registry)
+    formats = FormatChecker()
+    if not {"date-time", "uri", "uri-reference"} <= formats.checkers.keys():
+        raise RuntimeError("Install jsonschema[format] for required format validation")
+    validator = Draft202012Validator(schema, registry=registry, format_checker=formats)
     instance = json.loads(instance_path.read_text())
     return [
         f"{err.json_path}: {err.message}"

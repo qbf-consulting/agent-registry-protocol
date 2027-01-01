@@ -1,4 +1,4 @@
-jsonschema>=4.18,<5
+jsonschema[format]>=4.18,<5
 referencing>=0.30
 PyYAML>=6,<7
 fastapi>=0.111,<1

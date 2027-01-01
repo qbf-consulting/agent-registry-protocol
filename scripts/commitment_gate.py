@@ -8,6 +8,9 @@ from referencing import Registry, Resource
 from commitment_proofs import canonical, verify, timestamp, ProofRejected
 
 ROOT = Path(__file__).resolve().parents[1]
+FORMATS = FormatChecker()
+if not {"date-time", "uri", "uri-reference"} <= FORMATS.checkers.keys():
+    raise RuntimeError("Install jsonschema[format] for required format validation")
 
 
 def digest(value):
@@ -19,7 +22,7 @@ def schema(record, name):
     resources = [Resource.from_contents(d) for d in documents if '$id' in d]
     registry = Registry().with_resources((r.id(), r) for r in resources)
     doc = json.loads((ROOT / 'schemas' / (name + '.schema.json')).read_text())
-    Draft202012Validator(doc, registry=registry, format_checker=FormatChecker()).validate(record)
+    Draft202012Validator(doc, registry=registry, format_checker=FORMATS).validate(record)
 
 
 def require(condition, reason):
