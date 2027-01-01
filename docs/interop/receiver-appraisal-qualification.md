@@ -127,3 +127,14 @@ positive first registration. This is a bounded R18 correction, not proof of
 controller transfer, normalization, authenticated registration or distributed
 uniqueness. Existing core updates still require a separately authorized
 lifecycle mechanism.
+
+### Historical resolution claim containment
+
+An unsigned locally submitted status record previously yielded
+`authoritative_complete` and `verified` in TypeScript, even when
+`evidence_as_of` was supplied. Python returned provisional indeterminate
+history and refused the cutoff. Both HTTP paths now refuse unsupported
+recording cutoffs and return indeterminate reconstruction, retention and
+historical effect with unavailable integrity for local observations. HTTP
+negative controls include missing covering status and both cutoff parameters.
+This is R14 claim containment, not authoritative bitemporal reconstruction.

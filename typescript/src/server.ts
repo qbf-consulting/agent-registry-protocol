@@ -111,6 +111,9 @@ export function createArpaServer(options: ServerOptions = {}) {
       const histMatch = /^\/agents\/(.+)\/historical-resolution$/.exec(url.pathname);
       if (req.method === "GET" && histMatch) {
         const aid = decodeURIComponent(histMatch[1]!); const at = url.searchParams.get("at");
+        if (url.searchParams.has("evidence_as_of") || url.searchParams.has("history_complete_through"))
+          return problem(422, "ARPA-HISTORICAL-CUTOFF-UNSUPPORTED", "Historical evidence cutoff unsupported",
+            "This reference service cannot select or attest history by recording-time cutoff");
         if (!at) return problem(422, "ARPA-HISTORICAL-TIME-REQUIRED", "Historical resolution requires at");
         const historical = store.recordsForSubject(aid, at); const current = store.recordsForSubject(aid);
         const hs = historical.filter((r) => r.record_type === "status").at(-1); const cs = current.filter((r) => r.record_type === "status").at(-1);
@@ -118,9 +121,10 @@ export function createArpaServer(options: ServerOptions = {}) {
         if (!cs) return problem(409, "ARPA-AUTHORITY-INDETERMINATE", "Current status unavailable");
         const checkpoint = store.events(aid).at(-1)?.sequence ?? 0;
         return send(200, { subject: aid, requested_time: at, evaluation_time: now(), state_at_requested_time: hs, current_state: cs,
-          reconstruction_status: "authoritative_complete", selected_records: historical.map((r) => ({ record_id: r.record_id ?? "unknown", version: String(r.schema_version ?? "1"), effective_from: r.effective_from ?? r.issued_at, effective_until: r.effective_until ?? null, digest: digest(r) })),
-          event_checkpoint: `event:${checkpoint}`, later_material_events: [], historical_effect: "none", retention: { evidence_available: true, status: "available", boundary: null },
-          evidence: { references: [`event:${checkpoint}`], integrity_status: "verified", lineage_mechanism: "typescript-memory-event-sequence" }, warnings: [] });
+          reconstruction_status: "indeterminate", selected_records: historical.map((r) => ({ record_id: r.record_id ?? "unknown", version: String(r.schema_version ?? "1"), effective_from: r.effective_from ?? r.issued_at, effective_until: r.effective_until ?? null, digest: digest(r) })),
+          event_checkpoint: `event:${checkpoint}`, later_material_events: [], historical_effect: "indeterminate", retention: { evidence_available: true, status: "indeterminate", boundary: null },
+          evidence: { references: checkpoint ? [`event:${checkpoint}`] : [], integrity_status: "not_available", lineage_mechanism: null },
+          warnings: ["History completeness, event coverage, integrity and retrospective effects are not verified; selected records are provisional."] });
       }
       if (req.method === "POST" && url.pathname === "/authority/evaluate/v1") {
         return send(200, evaluateAuthorityContract(await rawBody(), now()));

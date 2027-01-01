@@ -79,6 +79,29 @@ def main():
                 'fresh_registration_resolved':accepted==201 and resolved[0]==200 and resolved[1].get('agent')==fresh,
                 'passed':first==201 and all(o['passed'] for o in outcomes) and preserved and missing[0]==404
                     and accepted==201 and resolved[0]==200 and resolved[1].get('agent')==fresh})
+        # A local status record is not proof of complete or verified history.
+        for runtime,base in (('python',py),('typescript',ts)):
+            aid='agentreg:boundary:unverified-history'
+            status_record={'record_id':'boundary-history-status','record_type':'status',
+                'agent_id':aid,'subject':aid,'issued_at':'2026-07-15T00:00:00Z',
+                'effective_from':'2026-07-15T00:00:00Z','effective_until':None,'status':'active'}
+            seeded=request(base,'/records','POST',status_record)[0]
+            path='/agents/'+urllib.parse.quote(aid,safe='')+'/historical-resolution?at=2026-07-16T00%3A00%3A00Z'
+            code,historical=request(base,path,'GET',b'')
+            cutoffs=[request(base,path+'&'+name+'=2026-07-16T00%3A00%3A00Z','GET',b'')
+                     for name in ('evidence_as_of','history_complete_through')]
+            missing=request(base,path.replace('2026-07-16','2026-07-14'),'GET',b'')
+            checks.append({'name':'history-claim-containment-'+runtime,'status':code,
+                'reconstruction':historical.get('reconstruction_status'),
+                'integrity':historical.get('evidence',{}).get('integrity_status'),
+                'cutoff_statuses':[c[0] for c in cutoffs],'missing_evidence_status':missing[0],
+                'passed':seeded==201 and code==200 and historical.get('reconstruction_status')=='indeterminate'
+                    and historical.get('historical_effect')=='indeterminate'
+                    and historical.get('retention',{}).get('status')=='indeterminate'
+                    and historical.get('evidence',{}).get('integrity_status')=='not_available'
+                    and bool(historical.get('warnings'))
+                    and all(c[0]==422 and c[1].get('code')=='ARPA-HISTORICAL-CUTOFF-UNSUPPORTED' for c in cutoffs)
+                    and missing[0]==409})
         vector=json.load(open(ROOT/'conformance/test-vectors/TV-B-01-allow-in-scope.json'))
         py_dec=request(py,'/authority/evaluate','POST',vector['input'])[1]
         ts_dec=request(ts,'/authority/evaluate','POST',vector['input'])[1]

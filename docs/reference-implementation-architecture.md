@@ -50,3 +50,10 @@ authorized core-update or lifecycle-transition implementation. Legitimate
 controller changes, migration, identifier normalization, prior corrupt
 registrations, authenticated registration and distributed uniqueness remain
 outside this correction. It does not change the protocol contract.
+
+Historical HTTP resolution in both runtimes returns provisional, indeterminate
+reconstruction and unavailable integrity when only local retained observations
+exist. A request for an authoritative recording-time cutoff is refused (422);
+a missing covering status is refused (409). The in-memory event sequence is
+not a verified lineage mechanism. These response corrections do not implement
+authoritative bitemporal history or retrospective effects.
