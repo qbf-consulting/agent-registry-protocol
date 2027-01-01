@@ -16,8 +16,11 @@ SCHEMA = {name: json.loads((SCHEMAS / f"{name}.schema.json").read_text()) for na
 REGISTRY = Registry().with_resources(
     (schema["$id"], Resource.from_contents(schema)) for schema in SCHEMA.values()
 )
+FORMATS = FormatChecker()
+if not {"date-time", "uri", "uri-reference"} <= FORMATS.checkers.keys():
+    raise RuntimeError("Install jsonschema[format] for required format validation")
 VALIDATORS = {
-    name: Draft202012Validator(schema, registry=REGISTRY, format_checker=FormatChecker())
+    name: Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS)
     for name, schema in SCHEMA.items()
 }
 POLICY_ID = "arpa:reference:bounded-authority"
