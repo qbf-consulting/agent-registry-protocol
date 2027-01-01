@@ -52,3 +52,37 @@ def test_core_non_reassignment_across_write_routes():
     fresh=dict(core,record_id='fresh-core',agent_id=replacement,subject=replacement)
     assert client.post('/records',json=fresh).status_code==201
     assert client.get('/agents/'+replacement).json()['agent']==fresh
+
+
+def test_core_registration_exclusion_across_sqlite_connections(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from reference.storage import Store, CoreRecordConflict
+
+    database=str(tmp_path/'registry.sqlite')
+    seed=Store(database)
+    seed.db.close()
+    barrier=Barrier(2)
+    def attempt(record_id):
+        store=Store(database)
+        try:
+            barrier.wait(timeout=5)
+            store.put_record({'record_id':record_id,'record_type':'agent_core',
+                              'subject':'agentreg:test:race','issued_at':'2026-07-15T00:00:00Z'})
+            return 'accepted'
+        except CoreRecordConflict:
+            return 'conflict'
+        finally:
+            store.db.close()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        assert sorted(executor.map(attempt,('race-1','race-2')))==['accepted','conflict']
+    store=Store(database)
+    try:
+        assert len(store.records_for_subject('agentreg:test:race'))==1
+        noncore={'record_id':'metadata','record_type':'status',
+                 'subject':'agentreg:test:race','issued_at':'2026-07-15T00:00:00Z'}
+        store.put_record(noncore)
+        store.put_record(dict(noncore,status='revoked'))
+        assert store.get_record('metadata')['status']=='revoked'
+    finally:
+        store.db.close()
