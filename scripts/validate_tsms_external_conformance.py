@@ -36,26 +36,37 @@ def decision(requirements: list[dict], *, profile_id: str = PROFILE_ID, profile_
     if profile_id != PROFILE_ID or profile_version != PROFILE_VERSION:
         return "FAIL"
 
-    by_id = {item.get("id"): item for item in requirements}
-    if set(by_id) != REQUIRED_IDS:
+    if not isinstance(requirements, list) or not all(isinstance(item, dict) for item in requirements):
+        return "FAIL"
+    ids = [item.get("id") for item in requirements]
+    if len(ids) != len(set(ids)) or set(ids) != REQUIRED_IDS:
         return "FAIL"
 
     for item in requirements:
-        if item.get("support") in {"unsupported", "unknown"}:
+        if item.get("support") != "supported":
             return "FAIL"
         evidence = item.get("evidence")
         if not isinstance(evidence, list) or not evidence:
             return "INDETERMINATE"
+        if any(not isinstance(ref, str) or not ref.strip() for ref in evidence):
+            return "FAIL"
     return "PASS"
 
 
 def validate_evidence_paths(declaration: dict) -> list[str]:
     errors: list[str] = []
     for requirement in declaration.get("requirements", []):
-        for evidence in requirement.get("evidence", []):
-            path = ROOT / evidence
-            if not path.exists():
-                errors.append(f"{requirement.get('id')}: evidence path not found: {evidence}")
+        refs = requirement.get("evidence", [])
+        if not isinstance(refs, list):
+            errors.append(f"{requirement.get('id')}: evidence must be a list")
+            continue
+        for evidence in refs:
+            if not isinstance(evidence, str) or not evidence.strip():
+                errors.append(f"{requirement.get('id')}: invalid evidence reference")
+                continue
+            path = (ROOT / evidence).resolve()
+            if not path.is_relative_to(ROOT) or not path.exists():
+                errors.append(f"{requirement.get('id')}: evidence path invalid or not found: {evidence}")
     return errors
 
 
