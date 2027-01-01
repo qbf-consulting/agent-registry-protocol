@@ -65,6 +65,10 @@ def test_current_revocation_blocks_retry_without_erasing_effect(tmp_path):
         admit(action, grant, approval, decision, anchors, lambda: revoked,
               database, now=NOW + 1)
     assert observe(database, action["transaction"]) == action
+    with pytest.raises(ProofRejected, match="current authority revoked"):
+        admit(action, grant, approval, decision, anchors, lambda: active,
+              database, now=NOW + 1)
+    assert observe(database, action["transaction"]) == action
 
 
 def test_example_gate_rejects_format_invalid_authority(tmp_path):
